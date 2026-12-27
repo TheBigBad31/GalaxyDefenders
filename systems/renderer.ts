@@ -276,6 +276,8 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
     }
 
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.translate(jitterX, jitterY);
 
     if (b.variant === 'PLAYER_MISSILE') {
@@ -366,13 +368,26 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             drawGlow(ctx, '#fbbf24', cx, cy, b.width * 1.2, 0.55);
             drawCachedSprite(ctx, cache, 'BULLET_HEAVY', b.pos.x, b.pos.y, b.width, b.height);
             break;
-        case 'BOSS':
-            drawGlow(ctx, '#ef4444', cx, cy, b.width * 1.1, 0.65);
-            ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.arc(cx, cy, b.width / 2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, b.width / 2 - 2, 0, Math.PI * 2); ctx.fill();
+        case 'BOSS': {
+            const r = b.width / 2;
+            drawGlow(ctx, '#ef4444', cx, cy, b.width * 1.25, 0.7);
+            ctx.fillStyle = '#991b1b';
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(2, r - 2), 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#ffffff';
-            if (gameTime % 4 < 2) ctx.fillRect(cx - 2, cy - 2, 4, 4);
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.max(2, r * 0.48), 0, Math.PI * 2);
+            ctx.fill();
             break;
+        }
         case 'ENEMY_SNIPER':
             drawGlow(ctx, '#f43f5e', cx, cy, b.width * 1.2, 0.6);
             drawCachedSprite(ctx, cache, 'BULLET_SNIPER', b.pos.x, b.pos.y, b.width, b.height);
@@ -626,13 +641,6 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         ctx.scale(scale, scale);
         
         drawGlow(ctx, p.color, 0, 0, 26, 0.65);
-        ctx.fillStyle = 'rgba(10, 5, 25, 0.75)'; 
-        ctx.beginPath();
-        ctx.arc(0, 0, 17, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
 
         let spriteKey = 'POWERUP_BEAM';
         if (p.type === PowerUpType.SPREAD_GUN) spriteKey = 'POWERUP_SPREAD';
@@ -641,8 +649,10 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         else if (p.type === PowerUpType.FLAME_THROWER) spriteKey = 'POWERUP_FLAME';
         else if (p.type === PowerUpType.SIDEWINDER) spriteKey = 'POWERUP_SIDEWINDER';
         else if (p.type === PowerUpType.REPAIR_KIT) spriteKey = 'POWERUP_REPAIR';
-        
-        drawCachedSprite(ctx, cache, spriteKey, -11, -11, 22, 22);
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        drawCachedSprite(ctx, cache, spriteKey, -17, -17, 34, 34);
         ctx.restore();
     });
 };

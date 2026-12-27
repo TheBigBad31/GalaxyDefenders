@@ -1,5 +1,6 @@
 import { PALETTES } from '../constants/palettes';
 import { SPRITES } from '../constants/sprites';
+import { generateHDPhase3Sprites } from './hdVectorSprites';
 
 // HD Ship & Enemy Images Cache
 export const HD_SHIPS: Record<string, HTMLImageElement> = {};
@@ -324,6 +325,9 @@ export const generateAllSprites = (): Record<string, HTMLCanvasElement> => {
         });
     });
     
+    // Override legacy ASCII power-ups, missiles, and enemy projectiles with HD Vector-Neon sprites (Phase 3)
+    Object.assign(cache, generateHDPhase3Sprites());
+
     console.log(`[GRAPHICS] Generation complete. Cached Sprites: ${Object.keys(cache).length}`);
     return cache;
 };
