@@ -161,8 +161,8 @@ const enemyPaths: Record<string, string> = {
     'JELLYFISH': '/assets/enemies/enemy_jellyfish.png',
     'BOSS': '/assets/enemies/enemy_boss.png',
     'MOTHERSHIP': '/assets/enemies/enemy_mothership.png',
-    'SUPREME_ARTILLERY': '/assets/enemies/enemy_artillery.png',
-    'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_mothership.png',
+    'SUPREME_ARTILLERY': '/assets/enemies/enemy_supreme_artillery.png',
+    'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_supreme_mothership.png',
 };
 
 const LARGE_SPRITE_KEYS = new Set(['BOSS', 'MOTHERSHIP', 'SUPREME_ARTILLERY', 'SUPREME_MOTHERSHIP']);
