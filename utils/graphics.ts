@@ -74,6 +74,15 @@ export const getTransparentImageCanvas = (
     ctx.drawImage(img, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
+
+    // Fast path: native 32-bit RGBA PNGs (Phases 1-2) already have transparent corners — skip white BFS filter
+    const corners = [0, w - 1, (h - 1) * w, (h - 1) * w + (w - 1)];
+    const hasNativeAlpha = corners.every(idx => data[idx * 4 + 3] === 0);
+    if (hasNativeAlpha) {
+        TRANSPARENT_CACHE[key] = canvas;
+        return canvas;
+    }
+
     const total = w * h;
     const visited = new Uint8Array(total);
     const queue = new Int32Array(total);

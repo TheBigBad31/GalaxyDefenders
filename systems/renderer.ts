@@ -54,27 +54,56 @@ const getHitFlashCanvas = (width: number, height: number): { canvas: HTMLCanvasE
 
 // --- OFFSCREEN CACHES ---
 
-let bgGradientCanvas: HTMLCanvasElement | null = null;
+const bgGradientCache: Record<number, HTMLCanvasElement> = {};
 let overlayCanvas: HTMLCanvasElement | null = null;
 let blastZoneCanvas: HTMLCanvasElement | null = null;
 let flameSpriteCanvas: HTMLCanvasElement | null = null;
+let smokeSpriteCanvas: HTMLCanvasElement | null = null;
 const nebulaCache: Record<string, HTMLCanvasElement> = {};
 
-const getBgGradientCanvas = (): HTMLCanvasElement => {
-    if (bgGradientCanvas) return bgGradientCanvas;
+const SECTOR_PALETTES: Array<[string, string, string]> = [
+    ['#05020f', '#090418', '#110626'], // Sector 1: Deep Indigo-Violet
+    ['#030812', '#061020', '#0a1930'], // Sector 2: Abyssal Cyber-Teal
+    ['#0a020c', '#120418', '#1c0724'], // Sector 3: Crimson Nebula Void
+];
+
+const getBgGradientCanvas = (level: number): HTMLCanvasElement => {
+    const sectorIdx = Math.max(0, (level - 1) % SECTOR_PALETTES.length);
+    if (bgGradientCache[sectorIdx]) return bgGradientCache[sectorIdx];
+    const [top, mid, bottom] = SECTOR_PALETTES[sectorIdx];
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
     const ctx = canvas.getContext('2d');
     if (ctx) {
         const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-        gradient.addColorStop(0, '#03000a');
-        gradient.addColorStop(0.5, '#0b001a');
-        gradient.addColorStop(1, '#15002e');
+        gradient.addColorStop(0, top);
+        gradient.addColorStop(0.55, mid);
+        gradient.addColorStop(1, bottom);
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
-    bgGradientCanvas = canvas;
+    bgGradientCache[sectorIdx] = canvas;
+    return canvas;
+};
+
+const getSmokeSpriteCanvas = (): HTMLCanvasElement => {
+    if (smokeSpriteCanvas) return smokeSpriteCanvas;
+    const size = 48;
+    const half = size / 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, 'rgba(180, 185, 210, 0.45)');
+        grad.addColorStop(0.5, 'rgba(110, 115, 145, 0.22)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+    }
+    smokeSpriteCanvas = canvas;
     return canvas;
 };
 
@@ -211,19 +240,41 @@ const drawCachedSprite = (
 
 // --- SUB-RENDERERS ---
 
-const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas: Nebula[], gameTime: number) => {
-    // Deep Space Cyberpunk Synthwave Gradient (offscreen cached)
-    ctx.drawImage(getBgGradientCanvas(), 0, 0);
+const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas: Nebula[], gameTime: number, level: number) => {
+    // Layer 1: Low-contrast Sector Deep Space Gradient (ART_BIBLE Level 1)
+    ctx.drawImage(getBgGradientCanvas(level), 0, 0);
 
-    // Glowing Nebulae (offscreen cached per color/size)
-    ctx.globalAlpha = 0.35;
+    // Layer 1b: Subtle Distant Nebulae (restrained opacity for bullet readability)
+    ctx.globalAlpha = 0.24;
     for (let i = 0; i < nebulas.length; i++) {
         const neb = nebulas[i];
         const nebCanvas = getNebulaCanvas(neb.color, neb.size);
         ctx.drawImage(nebCanvas, neb.x - neb.size, neb.y - neb.size);
     }
 
-    // Twinkling Starfield (batched without save/restore or shadowBlur)
+    // Layer 2: Distant Subtle Geometric Orbital Dust / Silhouette Debris (slow parallax)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+    ctx.lineWidth = 1;
+    const driftY = (gameTime * 0.22) % CANVAS_HEIGHT;
+    for (let i = 0; i < 3; i++) {
+        const sx = ((i * 290 + 130) % (CANVAS_WIDTH - 120)) + 60;
+        const sy = (driftY + i * 210) % (CANVAS_HEIGHT + 80) - 40;
+        const r = 26 + i * 10;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+            const a = (Math.PI / 3) * k + gameTime * 0.002 * (i % 2 === 0 ? 1 : -1);
+            const px = sx + r * Math.cos(a);
+            const py = sy + r * Math.sin(a);
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // Layer 3: Multi-depth Starfield with Speed Streaks for fast foreground stars
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
@@ -232,9 +283,10 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
 
         if (star.size > 2) {
             const glowColor = star.speed > 2 ? '#22d3ee' : '#e879f9';
-            drawGlow(ctx, glowColor, star.x + star.size * 0.5, star.y + star.size * 0.5, star.size * 3, 0.5 * ctx.globalAlpha);
-            ctx.fillStyle = star.speed > 2 ? '#cffafe' : '#fae8ff';
-            ctx.fillRect(star.x, star.y, star.size, star.size);
+            drawGlow(ctx, glowColor, star.x + star.size * 0.5, star.y + star.size * 0.5, star.size * 2.6, 0.42 * ctx.globalAlpha);
+            ctx.fillStyle = star.speed > 2 ? '#bae6fd' : '#f5d0fe';
+            const streakH = star.speed > 2 ? star.size + star.speed * 2.2 : star.size;
+            ctx.fillRect(star.x, star.y, star.size * 0.85, streakH);
             ctx.fillStyle = '#ffffff';
         } else {
             ctx.fillRect(star.x, star.y, star.size, star.size);
@@ -249,10 +301,21 @@ const renderBlastZones = (ctx: CanvasRenderingContext2D, blastZones: BlastZone[]
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < blastZones.length; i++) {
         const zone = blastZones[i];
-        const pulse = 1 + Math.sin(gameTime * 0.2) * 0.1;
+        const pulse = 1 + Math.sin(gameTime * 0.25) * 0.08;
         const currentRadius = zone.radius * pulse;
-        ctx.globalAlpha = zone.life;
+
+        // Multi-layer glowing plasma fireball
+        ctx.globalAlpha = zone.life * 0.9;
         ctx.drawImage(sprite, zone.x - currentRadius, zone.y - currentRadius, currentRadius * 2, currentRadius * 2);
+
+        // Crisp expanding shockwave ring (Option B Maîtrisée VFX)
+        const ringRadius = currentRadius * (1.15 + (1 - zone.life) * 0.35);
+        ctx.globalAlpha = zone.life * 0.75;
+        ctx.strokeStyle = zone.life > 0.5 ? '#fef08a' : '#fb923c';
+        ctx.lineWidth = Math.max(1.5, 4 * zone.life);
+        ctx.beginPath();
+        ctx.arc(zone.x, zone.y, ringRadius, 0, Math.PI * 2);
+        ctx.stroke();
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = prevOp;
@@ -425,53 +488,96 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
     const cx = player.pos.x + player.width / 2;
     const cy = player.pos.y + player.height / 2;
 
-    // Glowing Thruster Flames under ship (no createLinearGradient / shadowBlur)
-    const flameHeight = 10 + Math.random() * 8;
-    const thrusterColor = getShipThrusterColor(player.shipId);
-    const flameColor = thrusterColor;
-    const prevOp = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(getGlowSprite(flameColor), cx - 10, player.pos.y + player.height - 4, 20, flameHeight + 8);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx - 2, player.pos.y + player.height - 2, 4, flameHeight * 0.5);
-    ctx.globalCompositeOperation = prevOp;
-
-    // Shield Aura Hexagonal / Elliptical Dome
+    // Shield Aura — Option B Maîtrisée Rotating Hexagonal Energy Dome
     if (player.isShielding && player.shieldEnergy > 0) {
-        const radius = (player.width / 2) * 1.6;
+        const radius = (player.width / 2) * 1.55;
+        const pulse = 1 + Math.sin(gameTime * 0.14) * 0.04;
+        const r = radius * pulse;
 
         ctx.save();
+        ctx.translate(cx, cy);
         ctx.globalCompositeOperation = 'lighter';
+
+        // Soft energy dome fill
+        ctx.fillStyle = COLORS.shieldAura;
+        ctx.globalAlpha = 0.13 + Math.sin(gameTime * 0.1) * 0.05;
         ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const a = (Math.PI / 3) * i + gameTime * 0.02;
+            const hx = r * Math.cos(a);
+            const hy = r * Math.sin(a);
+            if (i === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp glowing hexagonal barrier frame
         ctx.strokeStyle = COLORS.shieldAura;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
         ctx.globalAlpha = 0.85;
-        ctx.arc(cx, cy, radius, gameTime * 0.1, gameTime * 0.1 + Math.PI * 1.6);
         ctx.stroke();
 
+        // Counter-rotating bright inner energy arcs
         ctx.beginPath();
-        ctx.strokeStyle = '#cffafe'; 
+        ctx.strokeStyle = '#cffafe';
         ctx.lineWidth = 2;
         ctx.globalAlpha = 0.7;
-        ctx.arc(cx, cy, radius + 4, -gameTime * 0.15, -gameTime * 0.15 + Math.PI);
+        ctx.arc(0, 0, r * 0.86, -gameTime * 0.12, -gameTime * 0.12 + Math.PI * 0.85);
         ctx.stroke();
-        
-        ctx.fillStyle = COLORS.shieldAura;
-        ctx.globalAlpha = 0.15 + Math.sin(gameTime * 0.1) * 0.08;
         ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(0, 0, r * 0.86, -gameTime * 0.12 + Math.PI, -gameTime * 0.12 + Math.PI * 1.85);
+        ctx.stroke();
+
         ctx.restore();
     }
 
-    // Ship Sprite Render
+    // Ship Sprite Render + Lean-Synced Dynamic Twin Thruster Cones
     ctx.save();
     ctx.translate(cx, cy);
-    drawGlow(ctx, player.color, 0, 0, Math.max(player.width, player.height) * 0.8, 0.5);
+    drawGlow(ctx, player.color, 0, 0, Math.max(player.width, player.height) * 0.72, 0.42);
 
     // Lean rotation angle for smooth steering animation (-15 deg to +15 deg)
     const leanAngle = (player.lean / 2) * (Math.PI / 12);
     ctx.rotate(leanAngle);
+
+    // Dynamic Thruster Plumes locked to ship rear nozzles (modulated by lean & gameTime)
+    const flicker = Math.sin(gameTime * 0.85) * 3 + Math.random() * 5;
+    const thrustBoost = Math.abs(player.lean) * 2.2;
+    const flameLen = (player.height * 0.24) + flicker + thrustBoost;
+    const thrusterColor = getShipThrusterColor(player.shipId);
+    const nozzleOffsets = player.shipId === 'TOPHE'
+        ? [-player.width * 0.14, 0, player.width * 0.14]
+        : [-player.width * 0.16, player.width * 0.16];
+    const nozzleY = player.height * 0.42;
+
+    const prevOp = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < nozzleOffsets.length; i++) {
+        const nx = nozzleOffsets[i];
+        const jetW = player.width * 0.13;
+        ctx.drawImage(getGlowSprite(thrusterColor), nx - jetW, nozzleY - 4, jetW * 2, flameLen + 12);
+        // Tapered neon plasma jet cone
+        ctx.fillStyle = thrusterColor;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(nx - jetW * 0.45, nozzleY);
+        ctx.lineTo(nx + jetW * 0.45, nozzleY);
+        ctx.lineTo(nx, nozzleY + flameLen);
+        ctx.closePath();
+        ctx.fill();
+        // Incandescent white hot inner core
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.moveTo(nx - jetW * 0.22, nozzleY);
+        ctx.lineTo(nx + jetW * 0.22, nozzleY);
+        ctx.lineTo(nx, nozzleY + flameLen * 0.58);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = prevOp;
 
     const hdImg = HD_SHIPS[player.shipId];
     if (hdImg && hdImg.complete && hdImg.naturalWidth > 0) {
@@ -658,31 +764,64 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
 };
 
 const renderParticles = (ctx: CanvasRenderingContext2D, particles: Particle[]) => {
+    const smokeSprite = getSmokeSpriteCanvas();
     for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        ctx.globalAlpha = p.life;
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
         ctx.fillStyle = p.color;
-        
+
         if (p.type === 'FLASH') {
             const radius = p.size * p.life * 1.6;
-            drawGlow(ctx, '#ffffff', p.pos.x, p.pos.y, radius * 1.5, p.life);
+            drawGlow(ctx, '#facc15', p.pos.x, p.pos.y, radius * 1.8, p.life * 0.9);
+            // Crisp shockwave ring on impact/explosion flash
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1, 2.5 * p.life);
+            ctx.beginPath();
+            ctx.arc(p.pos.x, p.pos.y, p.size * (1.8 - p.life * 0.7), 0, Math.PI * 2);
+            ctx.stroke();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(p.pos.x, p.pos.y, p.size * p.life * 1.2, 0, Math.PI * 2);
+            ctx.arc(p.pos.x, p.pos.y, p.size * p.life * 1.1, 0, Math.PI * 2);
             ctx.fill();
+            ctx.restore();
         } else if (p.type === 'SMOKE') {
-            const s = p.size + (1 - p.life) * 12;
-            ctx.fillStyle = 'rgba(150, 150, 170, 0.4)';
-            ctx.fillRect(p.pos.x - s/2, p.pos.y - s/2, s, s);
+            const s = (p.size + (1 - p.life) * 16) * 1.4;
+            ctx.globalAlpha = Math.max(0, p.life * 0.55);
+            ctx.drawImage(smokeSprite, p.pos.x - s / 2, p.pos.y - s / 2, s, s);
         } else if (p.type === 'SPARK') {
-            ctx.fillRect(p.pos.x, p.pos.y, p.size, p.size);
+            // Velocity-stretched glowing spark streak (replaces blocky squares)
+            const prevOp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = Math.max(1.5, p.size * 0.65);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p.pos.x, p.pos.y);
+            ctx.lineTo(p.pos.x - p.velocity.x * 2.6, p.pos.y - p.velocity.y * 2.6);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.pos.x, p.pos.y, Math.max(1, p.size * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = prevOp;
         } else if (p.type === 'TEXT' && p.text) {
-            ctx.font = 'bold 12px monospace';
-            ctx.fillStyle = p.color;
+            ctx.font = 'bold 13px monospace';
             ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(5, 2, 15, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(p.text, p.pos.x, p.pos.y);
+            ctx.fillStyle = p.color;
             ctx.fillText(p.text, p.pos.x, p.pos.y);
         } else {
-            ctx.fillRect(p.pos.x, p.pos.y, p.size, p.size);
+            // Glowing energy debris particle
+            const prevOp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.beginPath();
+            ctx.arc(p.pos.x, p.pos.y, Math.max(1.2, p.size * 0.55), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalCompositeOperation = prevOp;
         }
     }
     ctx.globalAlpha = 1;
@@ -724,7 +863,7 @@ export const drawGame = (
         ctx.translate(dx, dy);
     }
 
-    renderBackground(ctx, gameState.stars, gameState.nebulas, gameState.gameTime);
+    renderBackground(ctx, gameState.stars, gameState.nebulas, gameState.gameTime, gameState.level);
     renderBlastZones(ctx, gameState.blastZones, gameState.gameTime);
     
     if (gameState.player.active) {
