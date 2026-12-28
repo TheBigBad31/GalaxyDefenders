@@ -2,6 +2,7 @@
 import { Alien } from '../../types';
 import { CollisionContext } from './types';
 import { findBlastHitModules, hasActivePeripheralModules, hasActiveShieldGen } from '../aliens/bossModules';
+import { nextEntityId } from '../../utils/id';
 
 export const handleBlastZones = (ctx: CollisionContext) => {
     const { blastZones, particles, handleAlienHit, grid } = ctx;
@@ -15,7 +16,7 @@ export const handleBlastZones = (ctx: CollisionContext) => {
             const angle = Math.random() * Math.PI * 2;
             const dist = Math.random() * zone.radius;
             particles.push({
-                id: 'plasma-' + Math.random(),
+                id: nextEntityId(),
                 pos: { x: zone.x + Math.cos(angle) * dist, y: zone.y + Math.sin(angle) * dist },
                 velocity: { x: 0, y: -1 },
                 life: 0.6,

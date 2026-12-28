@@ -2,6 +2,13 @@
 import { CollisionContext } from './types';
 import { checkCollision } from './utils';
 import { AlienType, Alien } from '../../types';
+import { isSupremeBoss } from '../aliens/bossModules';
+
+const HEAVY_RAM_IMMUNE_TYPES = new Set<AlienType>([
+    AlienType.MOTHERSHIP,
+    AlienType.ARTILLERY,
+    AlienType.MINI_DREADNOUGHT,
+]);
 
 export const handleShipCollisions = (ctx: CollisionContext) => {
     const { player, handleAlienHit, handlePlayerHit, createExplosion, grid } = ctx;
@@ -11,15 +18,20 @@ export const handleShipCollisions = (ctx: CollisionContext) => {
     // OPTIMIZATION: Retrieve aliens near the player from the grid
     const nearbyAliens = grid.retrieve(player);
 
-    nearbyAliens.forEach(entity => {
-        const alien = entity as Alien;
-        if (!alien.active) return;
-        if (alien.returnTimer && alien.returnTimer > 0) return;
+    for (let i = 0; i < nearbyAliens.length; i++) {
+        const alien = nearbyAliens[i] as Alien;
+        if (!alien.active) continue;
+        if (alien.returnTimer && alien.returnTimer > 0) continue;
 
         if (checkCollision(alien, player)) {
-            // Kill Alien
-            alien.hp = 0;
-            handleAlienHit(alien, 1);
+            if (isSupremeBoss(alien.type) || HEAVY_RAM_IMMUNE_TYPES.has(alien.type)) {
+                // Bosses & mini-bosses take heavy collision damage instead of being insta-killed
+                handleAlienHit(alien, 20);
+            } else {
+                // Standard enemies are destroyed on impact
+                alien.hp = 0;
+                handleAlienHit(alien, 1);
+            }
             
             // Damage Player
             const damageSource = alien.type === AlienType.KAMIKAZE ? 'KAMIKAZE_COLLISION' : 'DEFAULT_COLLISION';
@@ -33,5 +45,5 @@ export const handleShipCollisions = (ctx: CollisionContext) => {
                 'LARGE'
             );
         }
-    });
+    }
 };

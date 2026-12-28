@@ -143,6 +143,7 @@ export class MothershipAlien extends AlienEntity {
                     isEnemy: true,
                     bulletType: 'NORMAL',
                     variant: 'ENEMY_POD',
+                    lifeTime: 85,
                     damage: 14
                 });
             }

@@ -33,6 +33,7 @@ import { updateEnemyBullet } from '../bullets/enemy';
 import { getHitbox, getPlayerShieldRadius } from '../collisions/utils';
 import { applyWeaponUpgrade } from '../collisions/powerups';
 import { handleBlastZones } from '../collisions/blast';
+import { handleShipCollisions } from '../collisions/ships';
 import { SpatialGrid } from '../collisions/SpatialGrid';
 
 const makePlayer = (overrides: Partial<Player> = {}): Player => ({
@@ -452,5 +453,75 @@ describe('Section D — Weapon Caps, DPS Balance & 6 Player Ships', () => {
         expect(byId.BALI.baseStats.missileLevel).toBe(1);
         expect(byId.BALI.baseStats.flameLevel).toBe(0);
         expect(byId.BALI.baseStats.sidewinderLevel).toBe(0);
+    });
+
+    it('prevents player ramming from insta-killing supreme bosses or mini-bosses', () => {
+        const boss = AlienFactory.create(makeAlienProps(AlienType.BOSS, {
+            pos: { x: 400, y: 500 },
+            width: 120,
+            height: 100,
+            hp: 379,
+            maxHp: 379
+        }));
+        const player = makePlayer({ pos: { x: 410, y: 510 } });
+        const grid = new SpatialGrid(100);
+        grid.insert(boss);
+        const handleAlienHit = vi.fn((a: Alien, dmg: number) => { a.hp -= dmg; });
+        const handlePlayerHit = vi.fn();
+
+        handleShipCollisions({
+            player,
+            aliens: [boss],
+            bullets: [],
+            blastZones: [],
+            particles: [],
+            powerUps: [],
+            grid,
+            gameTime: 10,
+            scoreRef: { current: 0 },
+            setScore: vi.fn(),
+            setHp: vi.fn(),
+            createExplosion: vi.fn(),
+            playSound: vi.fn(),
+            triggerMissileBlast: vi.fn(),
+            handleGameOver: vi.fn(),
+            handleAlienHit,
+            handlePlayerHit,
+            onCollectPowerUp: vi.fn(),
+            updateStats: vi.fn(),
+            bossActiveRef: { current: true },
+            canvasRef: { current: null }
+        });
+
+        expect(handleAlienHit).toHaveBeenCalledWith(boss, 20);
+        expect(boss.hp).toBe(359);
+        expect(handlePlayerHit).toHaveBeenCalledWith('DEFAULT_COLLISION');
+    });
+
+    it('sets lifeTime on SUPREME_MOTHERSHIP Phase 2 ENEMY_POD projectiles so they detonate', () => {
+        const ms = AlienFactory.create(makeAlienProps(AlienType.SUPREME_MOTHERSHIP, {
+            pos: { x: 300, y: 60 },
+            width: 120,
+            height: 70,
+            hp: 140,
+            maxHp: 280,
+            bossPhase: 2
+        }));
+        const bullets: Bullet[] = [];
+        ms.update({
+            gameTime: 180,
+            currentLevel: 1,
+            player: makePlayer(),
+            aliens: [ms],
+            bullets,
+            particles: [],
+            playSound: vi.fn(),
+            createExplosion: vi.fn()
+        });
+        const pods = bullets.filter(b => b.variant === 'ENEMY_POD');
+        expect(pods.length).toBe(8);
+        for (const pod of pods) {
+            expect(pod.lifeTime).toBeGreaterThan(0);
+        }
     });
 });
