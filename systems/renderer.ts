@@ -532,30 +532,56 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
         ctx.restore();
     }
 
-    // Ship Sprite Render + Lean-Synced Dynamic Twin Thruster Cones
+    // Ship Sprite Render + 2.5D Banking Animation, Wingtip Contrails & Differential Thrusters
     ctx.save();
-    ctx.translate(cx, cy);
+    const hoverBob = Math.sin(gameTime * 0.08) * 1.1;
+    ctx.translate(cx, cy + hoverBob);
     drawGlow(ctx, player.color, 0, 0, Math.max(player.width, player.height) * 0.72, 0.42);
 
-    // Lean rotation angle for smooth steering animation (-15 deg to +15 deg)
+    // Lean rotation angle (-15 deg to +15 deg) + 2.5D perspective banking compression
     const leanAngle = (player.lean / 2) * (Math.PI / 12);
+    const bankScaleX = 1 - Math.min(1, Math.abs(player.lean) / 2) * 0.13;
     ctx.rotate(leanAngle);
+    ctx.scale(bankScaleX, 1);
 
-    // Dynamic Thruster Plumes locked to ship rear nozzles (modulated by lean & gameTime)
-    const flicker = Math.sin(gameTime * 0.85) * 3 + Math.random() * 5;
-    const thrustBoost = Math.abs(player.lean) * 2.2;
-    const flameLen = (player.height * 0.24) + flicker + thrustBoost;
     const thrusterColor = getShipThrusterColor(player.shipId);
+    const prevOp = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Wingtip contrail streaks when banking sharply
+    if (Math.abs(player.lean) > 0.35) {
+        const contrailAlpha = Math.min(0.55, (Math.abs(player.lean) - 0.3) * 0.32);
+        const trailLen = 14 + Math.abs(player.lean) * 10;
+        const wingX = player.width * 0.44;
+        const wingY = player.height * 0.26;
+        ctx.strokeStyle = thrusterColor;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = contrailAlpha;
+        ctx.beginPath();
+        ctx.moveTo(-wingX, wingY);
+        ctx.lineTo(-wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.moveTo(wingX, wingY);
+        ctx.lineTo(wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.stroke();
+    }
+
+    // Dynamic Differential Thruster Plumes locked to ship rear nozzles
+    const flicker = Math.sin(gameTime * 0.85) * 3 + Math.random() * 5;
+    const thrustBoost = Math.abs(player.lean) * 2.4;
+    const baseFlameLen = (player.height * 0.24) + flicker + thrustBoost;
     const nozzleOffsets = player.shipId === 'TOPHE'
         ? [-player.width * 0.14, 0, player.width * 0.14]
         : [-player.width * 0.16, player.width * 0.16];
     const nozzleY = player.height * 0.42;
 
-    const prevOp = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < nozzleOffsets.length; i++) {
         const nx = nozzleOffsets[i];
+        // Outer thruster pushes harder when banking for vector-thrust feel
+        const diffFactor = (nx !== 0 && nx * player.lean < 0) ? 1.24 : (nx !== 0 && nx * player.lean > 0) ? 0.82 : 1.0;
+        const flameLen = baseFlameLen * diffFactor;
         const jetW = player.width * 0.13;
+        ctx.globalAlpha = 0.85;
         ctx.drawImage(getGlowSprite(thrusterColor), nx - jetW, nozzleY - 4, jetW * 2, flameLen + 12);
         // Tapered neon plasma jet cone
         ctx.fillStyle = thrusterColor;
@@ -691,6 +717,37 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         ctx.restore();
     }
 
+    // Boss Phase 2 Visual Surge Aura (Overdrive)
+    if (alien.bossPhase === 2) {
+        const phasePulse = 0.55 + Math.sin(gameTime * 0.22) * 0.25;
+        drawGlow(ctx, '#ef4444', alienCx, alienCy, Math.max(alien.width, alien.height) * 0.9, phasePulse);
+    }
+
+    // Dynamic Enemy Motion Transform (banking with horizontal vx + organic jellyfish pulse)
+    const enemyTilt = Math.max(-0.18, Math.min(0.18, (alien.vx || 0) * 0.08));
+    const enemyScaleX = 1 - Math.abs(enemyTilt) * 0.22;
+    const enemyScaleY = alien.type === AlienType.JELLYFISH
+        ? 1 + Math.sin(gameTime * 0.14 + alien.timeOffset) * 0.06
+        : 1;
+
+    ctx.save();
+    ctx.translate(alienCx, alienCy);
+    if (enemyTilt !== 0) ctx.rotate(enemyTilt);
+    if (enemyScaleX !== 1 || enemyScaleY !== 1) ctx.scale(enemyScaleX, enemyScaleY);
+
+    // Subtle animated top propulsion glow for agile enemy interceptors
+    if (
+        alien.type === AlienType.SCOUT ||
+        alien.type === AlienType.FIGHTER ||
+        alien.type === AlienType.KAMIKAZE ||
+        alien.type === AlienType.SNIPER ||
+        alien.type === AlienType.ELITE
+    ) {
+        const eFlicker = 0.55 + Math.sin(gameTime * 0.45 + alien.timeOffset) * 0.25;
+        const eColor = alien.type === AlienType.KAMIKAZE ? '#f97316' : '#ef4444';
+        drawGlow(ctx, eColor, 0, -alien.height * 0.44, alien.width * 0.26, eFlicker * 0.65);
+    }
+
     const hdEnemy = HD_ENEMIES[alien.type.toString()];
     if (hdEnemy && hdEnemy.complete && hdEnemy.naturalWidth > 0) {
         const maxDim = (alien.type === AlienType.BOSS || alien.type === AlienType.MOTHERSHIP || isSupreme) ? 512 : 256;
@@ -698,24 +755,86 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         const source = transparentCanvas || hdEnemy;
-        ctx.drawImage(source, alien.pos.x, alien.pos.y, alien.width, alien.height);
+        ctx.drawImage(source, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
 
-        if ((alien.hitFlashTimer || 0) > 0) {
+        // Masked Hull Overlay: Hit Flash OR Progressive 3-Tier Visual Damage Tint
+        const hasMultiHp = alien.maxHp > 2;
+        const isCriticalDmg = hasMultiHp && hpRatio < 0.25;
+        const isLightOrHeavyDmg = hasMultiHp && hpRatio < 0.70;
+        const showHitFlash = (alien.hitFlashTimer || 0) > 0;
+
+        if (showHitFlash || isCriticalDmg || isLightOrHeavyDmg) {
             const flashW = transparentCanvas ? transparentCanvas.width : hdEnemy.naturalWidth;
             const flashH = transparentCanvas ? transparentCanvas.height : hdEnemy.naturalHeight;
             const flash = getHitFlashCanvas(flashW, flashH);
             if (flash) {
                 flash.ctx.drawImage(source, 0, 0, flashW, flashH);
                 flash.ctx.globalCompositeOperation = 'source-atop';
-                flash.ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                if (showHitFlash) {
+                    flash.ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                } else if (isCriticalDmg) {
+                    const critPulse = 0.22 + Math.abs(Math.sin(gameTime * 0.32 + alien.timeOffset)) * 0.36;
+                    flash.ctx.fillStyle = `rgba(239, 68, 68, ${critPulse.toFixed(2)})`;
+                } else {
+                    const dmgIntensity = hpRatio < 0.45 ? 0.24 : 0.12;
+                    flash.ctx.fillStyle = `rgba(249, 115, 22, ${dmgIntensity})`;
+                }
                 flash.ctx.fillRect(0, 0, flashW, flashH);
                 flash.ctx.globalCompositeOperation = 'source-over';
-                ctx.drawImage(flash.canvas, alien.pos.x, alien.pos.y, alien.width, alien.height);
+                ctx.drawImage(flash.canvas, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
+            }
+        }
+
+        // Progressive 3-Tier Hull Damage VFX (Smoke Puffs + Electric Crackling Arcs + Sparks)
+        if (hasMultiHp && hpRatio < 0.70) {
+            const seed = Math.abs(Math.sin(alien.timeOffset * 13.7));
+            const dmgX = (seed - 0.5) * alien.width * 0.46;
+            const dmgY = ((Math.cos(alien.timeOffset * 7.3)) * 0.28) * alien.height;
+
+            // Tier 2 & 3 (<45% HP): Rising volumetric dark smoke trail from hull breach
+            if (hpRatio < 0.45) {
+                const smokeSprite = getSmokeSpriteCanvas();
+                const puffCount = hpRatio < 0.25 ? 2 : 1;
+                for (let s = 0; s < puffCount; s++) {
+                    const phase = ((gameTime * 0.05 + alien.timeOffset + s * 0.5) % 1);
+                    const puffSize = (alien.width * 0.28) + phase * (alien.width * 0.34);
+                    ctx.globalAlpha = (1 - phase) * (hpRatio < 0.25 ? 0.65 : 0.42);
+                    ctx.drawImage(
+                        smokeSprite,
+                        dmgX * (s === 0 ? 1 : -0.8) - puffSize / 2,
+                        dmgY - phase * (alien.height * 0.55) - puffSize / 2,
+                        puffSize,
+                        puffSize
+                    );
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            // Tier 1/2/3: Crackling electrical hull arcs & breach sparks
+            const arcFreq = hpRatio < 0.25 ? 6 : hpRatio < 0.45 ? 11 : 18;
+            if (Math.floor(gameTime + alien.timeOffset * 10) % arcFreq < 3) {
+                const prevOp = ctx.globalCompositeOperation;
+                ctx.globalCompositeOperation = 'lighter';
+                const jx = Math.sin(gameTime * 1.9 + alien.timeOffset) * alien.width * 0.24;
+                const jy = Math.cos(gameTime * 2.3 + alien.timeOffset) * alien.height * 0.22;
+                ctx.strokeStyle = hpRatio < 0.25 ? '#f43f5e' : '#22d3ee';
+                ctx.lineWidth = hpRatio < 0.25 ? 2.2 : 1.5;
+                ctx.beginPath();
+                ctx.moveTo(dmgX, dmgY);
+                ctx.lineTo((dmgX + jx) * 0.5 + 4, (dmgY + jy) * 0.5 - 3);
+                ctx.lineTo(jx, jy);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(dmgX, dmgY, hpRatio < 0.25 ? 3 : 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = prevOp;
             }
         }
     } else {
-        drawCachedSprite(ctx, cache, spriteKey, alien.pos.x, alien.pos.y, alien.width, alien.height);
+        drawCachedSprite(ctx, cache, spriteKey, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
     }
+    ctx.restore();
 
     if (
         alien.hp < alien.maxHp &&
