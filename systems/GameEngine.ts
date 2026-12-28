@@ -9,7 +9,7 @@ import {
   CANVAS_WIDTH, CANVAS_HEIGHT, PLAYER_SIZE, BULLET_SIZE, 
   POWERUP_SIZE, ALIEN_CONFIGS, DIFFICULTY_SCALE, WAVE_CONFIG, 
   COLORS, PLAYER_BALANCE, WEAPON_BALANCE, ENEMY_BALANCE,
-  DAMAGE_VALUES
+  DAMAGE_VALUES, getWaveInterval, getWaveFreezeThreshold
 } from '../constants';
 import { PALETTES } from '../constants/palettes';
 import { generateAllSprites } from '../utils/graphics';
@@ -73,6 +73,7 @@ export class GameEngine {
     // Wave Management
     private wave: number = 0;
     private waveTimer: number = 60;
+    private wavesSinceLastPowerUpDrop: number = 0;
     
     // Loop & Time
     private animationFrameId: number = 0;
@@ -261,6 +262,7 @@ export class GameEngine {
         this.level = 1;
         this.wave = 0;
         this.waveTimer = 60;
+        this.wavesSinceLastPowerUpDrop = 0;
         this.score = 0;
         this.gameTime = 0;
         
@@ -479,9 +481,10 @@ export class GameEngine {
 
         // UI Throttling: Missiles
         if (this.gameTime % 4 === 0 || player.missileCooldown <= 0) {
+            const effectiveReload = Math.round(WEAPON_BALANCE.MISSILE.RELOAD_TIME * (player.missileReloadMult ?? 1.0));
             let currentProgress = 100;
             if (player.missileCooldown > 0) {
-                currentProgress = Math.max(0, 100 - (player.missileCooldown / WEAPON_BALANCE.MISSILE.RELOAD_TIME) * 100);
+                currentProgress = Math.max(0, 100 - (player.missileCooldown / effectiveReload) * 100);
             }
             if (Math.abs(currentProgress - this.lastUiMissile) > 0.5) {
                 this.callbacks.setMissileProgress(currentProgress);
@@ -514,32 +517,43 @@ export class GameEngine {
     private updateWaveLogic() {
         if (!this.bossActive) {
             if (this.wave < WAVE_CONFIG.wavesPerLevel) {
-                this.waveTimer--;
+                const freezeThreshold = getWaveFreezeThreshold(this.level);
+
+                // Accelerate timer to 90f (1.5s) as soon as screen is cleared
+                if (this.wave > 0 && this.aliens.length === 0 && this.waveTimer > WAVE_CONFIG.emptyClearInterval) {
+                    this.waveTimer = WAVE_CONFIG.emptyClearInterval;
+                }
+
+                // Freeze timer when too many enemies are active (14 + 2*L)
+                if (this.aliens.length < freezeThreshold) {
+                    this.waveTimer--;
+                }
+
                 if (this.waveTimer <= 0) {
                     this.wave++;
+                    this.wavesSinceLastPowerUpDrop++;
                     const newEnemies = spawnWaveEnemies(this.level, this.wave);
                     this.aliens.push(...newEnemies);
-                    
+
                     const bossTypes = [AlienType.BOSS, AlienType.SUPREME_MOTHERSHIP, AlienType.SUPREME_ARTILLERY];
                     const hasBoss = newEnemies.some(a => bossTypes.includes(a.type));
-                    
+
                     if (hasBoss) {
                         this.bossActive = true;
-                        this.createExplosion(CANVAS_WIDTH/2, 100, '#ff0000', 'MASSIVE');
-                        playSound('BOSS_SPAWN'); 
+                        this.createExplosion(CANVAS_WIDTH / 2, 100, '#ff0000', 'MASSIVE');
+                        playSound('BOSS_SPAWN');
                     }
 
-                    const levelMod = Math.min(200, (this.level - 1) * 20);
-                    this.waveTimer = Math.max(WAVE_CONFIG.minInterval, WAVE_CONFIG.baseInterval - levelMod);
+                    this.waveTimer = getWaveInterval(this.level);
                 }
             } else if (this.aliens.length === 0) {
-                 this.level += 1;
-                 this.wave = 0; 
-                 this.callbacks.setLevel(this.level);
-                 this.createExplosion(CANVAS_WIDTH/2, CANVAS_HEIGHT/2, '#00ffff', 'MASSIVE');
-                 this.score += DIFFICULTY_SCALE.levelBonus * this.level;
-                 this.callbacks.setScore(this.score);
-                 this.waveTimer = 180; 
+                this.level += 1;
+                this.wave = 0;
+                this.callbacks.setLevel(this.level);
+                this.createExplosion(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, '#00ffff', 'MASSIVE');
+                this.score += DIFFICULTY_SCALE.levelBonus * this.level;
+                this.callbacks.setScore(this.score);
+                this.waveTimer = 180;
             }
         }
     }
@@ -549,95 +563,93 @@ export class GameEngine {
 
         if (input.fire) {
             let shotFired = false;
-            // Beam (Centralized Logic)
+            // Beam (Cap Lvl 5: proj [1, 1, 2, 2, 3, 4], cd [24, 21, 19, 17, 15, 13], dmg 1.6)
             if (player.beamTimer <= 0) {
                 const fireBeam = (offsetX: number) => {
                     this.bullets.push({
                         id: nextEntityId(), pos: { x: player.pos.x + player.width / 2 - BULLET_SIZE.width / 2 + offsetX, y: player.pos.y },
-                        width: BULLET_SIZE.width, height: BULLET_SIZE.height, color: COLORS.bullet, active: true,
+                        width: BULLET_SIZE.width, height: BULLET_SIZE.height, color: COLORS.powerupBeam, active: true,
                         velocity: -WEAPON_BALANCE.BEAM.SPEED, vx: 0, isEnemy: false, variant: 'PLAYER_BEAM', damage: WEAPON_BALANCE.BEAM.DAMAGE
                     });
                 };
-                
-                // Get timer based on level (clamp to max index)
-                const beamCooldowns = WEAPON_BALANCE.BEAM.COOLDOWNS;
-                const cooldownIndex = Math.min(player.beamLevel, beamCooldowns.length - 1);
-                player.beamTimer = beamCooldowns[cooldownIndex];
 
-                if (player.beamLevel === 0) { fireBeam(0); }
-                else if (player.beamLevel === 1) { fireBeam(0); }
-                else if (player.beamLevel === 2) { fireBeam(-4); fireBeam(4); }
-                else if (player.beamLevel === 3) { fireBeam(-4); fireBeam(4); }
-                else if (player.beamLevel === 4) { fireBeam(0); fireBeam(-6); fireBeam(6); }
-                else if (player.beamLevel === 5) { fireBeam(0); fireBeam(-6); fireBeam(6); }
-                else { fireBeam(0); fireBeam(-6); fireBeam(6); fireBeam(-12); fireBeam(12); }
+                const lvl = Math.max(0, Math.min(player.beamLevel, WEAPON_BALANCE.MAX_LEVEL));
+                player.beamTimer = WEAPON_BALANCE.BEAM.COOLDOWNS[lvl];
+                const projCount = WEAPON_BALANCE.BEAM.PROJECTILES[lvl];
+
+                if (projCount === 1) { fireBeam(0); }
+                else if (projCount === 2) { fireBeam(-5); fireBeam(5); }
+                else if (projCount === 3) { fireBeam(0); fireBeam(-8); fireBeam(8); }
+                else { fireBeam(-10); fireBeam(-3.5); fireBeam(3.5); fireBeam(10); }
                 shotFired = true;
             }
-            
-            // Spread
+
+            // Spread (Cap Lvl 5: dmg 0.65, cd 24, pairs 1..5, angles ±0.22..±0.62)
             if (player.spreadLevel > 0 && player.spreadTimer <= 0) {
                 const conf = WEAPON_BALANCE.SPREAD;
                 const currentCount = Math.min(player.spreadLevel, conf.MAX_PAIRS);
-                
-                let damage = conf.DAMAGE;
-                if (player.spreadLevel > conf.MAX_PAIRS) {
-                    damage *= (1 + (player.spreadLevel - conf.MAX_PAIRS) * 0.2);
-                }
-                
+
                 for (let i = 0; i < currentCount; i++) {
                     const angle = conf.BASE_ANGLE + (i * conf.ANGLE_INCREMENT);
                     const spawnSpread = (a: number) => {
                         this.bullets.push({
                             id: nextEntityId(), pos: { x: player.pos.x + player.width / 2 - BULLET_SIZE.width / 2, y: player.pos.y },
-                            width: BULLET_SIZE.width, height: BULLET_SIZE.height, color: COLORS.bullet, active: true,
-                            velocity: -Math.cos(a) * conf.SPEED, vx: Math.sin(a) * conf.SPEED, isEnemy: false, variant: 'PLAYER_SPREAD', damage: damage
+                            width: BULLET_SIZE.width, height: BULLET_SIZE.height, color: COLORS.powerupSpread, active: true,
+                            velocity: -Math.cos(a) * conf.SPEED, vx: Math.sin(a) * conf.SPEED, isEnemy: false, variant: 'PLAYER_SPREAD', damage: conf.DAMAGE
                         });
-                    }
+                    };
                     spawnSpread(angle); spawnSpread(-angle);
                 }
-                player.spreadTimer = conf.COOLDOWN; 
+                player.spreadTimer = conf.COOLDOWN;
                 shotFired = true;
             }
 
-            // Flame
+            // Flame (Cap Lvl 5: dmg 0.35, cd 5, proj [0, 1, 2, 2, 3, 4], burn 0.06/f for 75f)
             if (player.flameLevel > 0 && player.flameTimer <= 0) {
-                 const conf = WEAPON_BALANCE.FLAME;
-                 const spawnFlame = (angleOffset: number) => {
-                     const speed = conf.SPEED_MIN + Math.random() * conf.SPEED_VAR;
-                     const angle = -Math.PI / 2 + angleOffset;
-                     this.bullets.push({
-                         id: nextEntityId(), pos: { x: player.pos.x + player.width/2 - 4, y: player.pos.y },
-                         width: 8, height: 8, color: COLORS.powerupFlame, active: true,
-                         velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed, 
-                         isEnemy: false, variant: 'PLAYER_FLAME', life: conf.LIFE, damage: conf.DAMAGE
-                     });
-                 };
-                 spawnFlame((Math.random() - 0.5) * 0.1); 
-                 if (player.flameLevel >= 2) { spawnFlame((Math.random() - 0.5) * 0.3); spawnFlame((Math.random() - 0.5) * 0.3); }
-                 if (player.flameLevel >= 3) { spawnFlame(-0.2); spawnFlame(0.2); spawnFlame((Math.random() - 0.5) * 0.5); }
-                 player.flameTimer = conf.COOLDOWN;
+                const conf = WEAPON_BALANCE.FLAME;
+                const lvl = Math.min(player.flameLevel, WEAPON_BALANCE.MAX_LEVEL);
+                const projCount = conf.PROJECTILES[lvl];
+                const spawnFlame = (angleOffset: number) => {
+                    const speed = conf.SPEED_MIN + Math.random() * conf.SPEED_VAR;
+                    const angle = -Math.PI / 2 + angleOffset;
+                    this.bullets.push({
+                        id: nextEntityId(), pos: { x: player.pos.x + player.width / 2 - 4, y: player.pos.y },
+                        width: 8, height: 8, color: COLORS.powerupFlame, active: true,
+                        velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
+                        isEnemy: false, variant: 'PLAYER_FLAME', life: conf.LIFE, damage: conf.DAMAGE
+                    });
+                };
+                for (let i = 0; i < projCount; i++) {
+                    const spread = projCount === 1 ? 0 : ((i / (projCount - 1)) - 0.5) * 0.36;
+                    spawnFlame(spread + (Math.random() - 0.5) * 0.08);
+                }
+                player.flameTimer = conf.COOLDOWN;
             }
 
-            // Sidewinder
+            // Sidewinder (Cap Lvl 5: dmg 1.4, cd [34,30,26,22,20], proj [0,2,2,4,4,4], vy = -2.2 UPWARDS, homing >= Lvl 2 or Lvl 1 for JEFF)
             if (player.sidewinderLevel > 0 && player.sidewinderTimer <= 0) {
-                 const conf = WEAPON_BALANCE.SIDEWINDER;
-                 const spawnSidewinder = (vx: number, vy: number) => {
-                     this.bullets.push({
-                         id: nextEntityId(), pos: { x: vx > 0 ? player.pos.x + player.width : player.pos.x, y: player.pos.y + player.height/2 },
-                         width: 8, height: 8, color: COLORS.powerupSidewinder, active: true,
-                         velocity: vy, vx: vx, isEnemy: false, variant: 'PLAYER_SIDEWINDER', damage: conf.DAMAGE, homing: player.sidewinderLevel >= 3
-                     });
-                 };
-                 
-                 // Get Timer
-                 const cooldownIdx = Math.min(player.sidewinderLevel, conf.COOLDOWNS.length) - 1;
-                 const cooldown = conf.COOLDOWNS[Math.max(0, cooldownIdx)] || 40;
-                 player.sidewinderTimer = cooldown;
+                const conf = WEAPON_BALANCE.SIDEWINDER;
+                const lvl = Math.min(player.sidewinderLevel, WEAPON_BALANCE.MAX_LEVEL);
+                const isHoming = lvl >= 2 || (Boolean(player.sidewinderHomingFromLvl1) && lvl >= 1);
+                const spawnSidewinder = (vx: number, vy: number) => {
+                    this.bullets.push({
+                        id: nextEntityId(), pos: { x: vx > 0 ? player.pos.x + player.width : player.pos.x, y: player.pos.y + player.height / 2 },
+                        width: 8, height: 8, color: COLORS.powerupSidewinder, active: true,
+                        velocity: vy, vx: vx, isEnemy: false, variant: 'PLAYER_SIDEWINDER', damage: conf.DAMAGE, homing: isHoming
+                    });
+                };
 
-                 if (player.sidewinderLevel === 1) { spawnSidewinder(-6, 0); spawnSidewinder(6, 0); }
-                 else if (player.sidewinderLevel === 2) { spawnSidewinder(-6, 0.5); spawnSidewinder(6, 0.5); spawnSidewinder(-5.8, 1.5); spawnSidewinder(5.8, 1.5); }
-                 else { spawnSidewinder(-6, 1.0); spawnSidewinder(6, 1.0); spawnSidewinder(-5.2, 3.0); spawnSidewinder(5.2, 3.0); }
-                 shotFired = true;
+                player.sidewinderTimer = conf.COOLDOWNS[lvl - 1] ?? 20;
+                const projCount = conf.PROJECTILES[lvl];
+                const baseVy = conf.SPEED_Y_BASE; // -2.2 upwards
+
+                spawnSidewinder(-5.5, baseVy);
+                spawnSidewinder(5.5, baseVy);
+                if (projCount >= 4) {
+                    spawnSidewinder(-4.0, baseVy - 1.2);
+                    spawnSidewinder(4.0, baseVy - 1.2);
+                }
+                shotFired = true;
             }
 
             if (shotFired && this.gameTime % 4 === 0) playSound('SHOOT');
@@ -649,7 +661,7 @@ export class GameEngine {
                 player.missileSequenceActive = true;
                 player.missileWaveStep = 0;
                 player.missileWaveTimer = 0;
-                player.missileCooldown = WEAPON_BALANCE.MISSILE.RELOAD_TIME;
+                player.missileCooldown = Math.round(WEAPON_BALANCE.MISSILE.RELOAD_TIME * (player.missileReloadMult ?? 1.0));
             }
         }
         
@@ -664,13 +676,13 @@ export class GameEngine {
 
     private fireMissileSalvo() {
         const player = this.player;
-        const spawnMissile = (targetOffsetX: number, size: MissileSize = 'SMALL') => { 
+        const spawnMissile = (targetOffsetX: number, size: MissileSize = 'SMALL') => {
             const stats = WEAPON_BALANCE.MISSILE.STATS[size];
-            const hardpointOffset = targetOffsetX >= 0 ? 24 : -24; 
-            const startX = player.pos.x + player.width/2 + hardpointOffset - stats.width/2;
-            const startY = player.pos.y + 15; 
-            const direction = targetOffsetX >= 0 ? 1 : -1;
-            const vx = direction * 0.5; 
+            const hardpointOffset = targetOffsetX === 0 ? 0 : (targetOffsetX > 0 ? 24 : -24);
+            const startX = player.pos.x + player.width / 2 + hardpointOffset - stats.width / 2;
+            const startY = player.pos.y + 15;
+            const direction = targetOffsetX === 0 ? 0 : (targetOffsetX > 0 ? 1 : -1);
+            const vx = direction * 0.5;
             this.bullets.push({
                 id: nextEntityId(), pos: { x: startX, y: startY },
                 width: stats.width, height: stats.height, color: stats.color, active: true,
@@ -679,20 +691,18 @@ export class GameEngine {
             });
         };
 
-        const lvl = player.missileLevel;
+        const lvl = Math.min(player.missileLevel, WEAPON_BALANCE.MAX_LEVEL);
         let sequenceDone = false;
-        
+
+        // L1: 2xS | L2: 2xM | L3: 3xM | L4: 2xM + 2xL | L5: 4xL
         if (player.missileWaveStep === 0) {
             if (lvl <= 1) { spawnMissile(-20, 'SMALL'); spawnMissile(20, 'SMALL'); sequenceDone = true; }
-            else if (lvl <= 2) { spawnMissile(-20, 'MEDIUM'); spawnMissile(20, 'MEDIUM'); sequenceDone = true; }
-            else { spawnMissile(-20, 'MEDIUM'); spawnMissile(20, 'MEDIUM'); } 
-        } 
-        else if (player.missileWaveStep === 1) {
-             if (lvl <= 4) { spawnMissile(-45, 'MEDIUM'); spawnMissile(45, 'MEDIUM'); sequenceDone = true; }
-             else { spawnMissile(-50, 'LARGE'); spawnMissile(50, 'LARGE'); } 
-        }
-        else if (player.missileWaveStep === 2) {
-             spawnMissile(-80, 'LARGE'); spawnMissile(80, 'LARGE'); sequenceDone = true;
+            else if (lvl === 2) { spawnMissile(-20, 'MEDIUM'); spawnMissile(20, 'MEDIUM'); sequenceDone = true; }
+            else if (lvl <= 4) { spawnMissile(-20, 'MEDIUM'); spawnMissile(20, 'MEDIUM'); }
+            else { spawnMissile(-24, 'LARGE'); spawnMissile(24, 'LARGE'); }
+        } else {
+            if (lvl === 3) { spawnMissile(0, 'MEDIUM'); sequenceDone = true; }
+            else { spawnMissile(-48, 'LARGE'); spawnMissile(48, 'LARGE'); sequenceDone = true; }
         }
 
         if (sequenceDone) player.missileSequenceActive = false;
@@ -700,9 +710,6 @@ export class GameEngine {
     }
 
     private updateEntities() {
-        // UFO Beam cleanup
-        this.bullets.forEach(b => { if (b.variant === 'UFO_BEAM') b.active = false; });
-
         // Aliens
         this.aliens.forEach(alien => {
             if (!alien.active) return;
@@ -834,7 +841,8 @@ export class GameEngine {
             id: `blast-${Date.now()}-${Math.random()}`, x: x, y: y,
             radius: stats.radius, maxRadius: stats.radius, life: 1.0,
             decay: WEAPON_BALANCE.MISSILE.BLAST_DURATION, color: '#f97316', damage: stats.damage,
-            damageTimer: 0, damageInterval: WEAPON_BALANCE.MISSILE.BLAST_DAMAGE_INTERVAL
+            damageTimer: 0, damageInterval: WEAPON_BALANCE.MISSILE.BLAST_DAMAGE_INTERVAL,
+            ticksRemaining: WEAPON_BALANCE.MISSILE.BLAST_MAX_TICKS
         });
     }
 
@@ -856,6 +864,11 @@ export class GameEngine {
             playSound('EXPLOSION'); 
             
             const bossTypes = [AlienType.BOSS, AlienType.SUPREME_MOTHERSHIP, AlienType.SUPREME_ARTILLERY];
+            const miniBossTypes = [AlienType.MOTHERSHIP, AlienType.ARTILLERY, AlienType.MINI_DREADNOUGHT, AlienType.UFO];
+            const mediumTypes = [AlienType.ASSAULT, AlienType.GUNNER, AlienType.INTERCEPTOR, AlienType.BEAM_CORVETTE, AlienType.MINELAYER];
+            const dropX = alien.pos.x + alien.width / 2 - POWERUP_SIZE.width / 2;
+            const dropY = alien.pos.y + alien.height / 2;
+
             if (bossTypes.includes(alien.type)) {
                 this.bossActive = false;
                 this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
@@ -863,28 +876,45 @@ export class GameEngine {
                     if (other.id !== alien.id && other.active) {
                         other.hp = 0;
                         other.active = false;
-                        this.createExplosion(other.pos.x + other.width/2, other.pos.y + other.height/2, other.color, 'SMALL');
+                        this.createExplosion(other.pos.x + other.width / 2, other.pos.y + other.height / 2, other.color, 'SMALL');
                     }
                 });
-                this.spawnPowerUp(alien.pos.x + alien.width/2 - POWERUP_SIZE.width/2, alien.pos.y + alien.height/2, undefined, 'SECONDARY');
-            }
-            else if (alien.type === AlienType.ELITE) {
-                this.spawnPowerUp(alien.pos.x + alien.width/2 - POWERUP_SIZE.width/2, alien.pos.y + alien.height/2, undefined, 'PRIMARY');
-            }
-            else if (alien.type === AlienType.GUNNER || alien.type === AlienType.MOTHERSHIP || alien.type === AlienType.ARTILLERY || alien.type === AlienType.UFO) {
-                if (Math.random() < 0.20) {
-                    this.spawnPowerUp(alien.pos.x + alien.width/2 - POWERUP_SIZE.width/2, alien.pos.y + alien.height/2, undefined, 'SECONDARY');
+                // Boss W15 guaranteed drop: 1 PRIMARY + 1 SECONDARY
+                this.spawnPowerUp(dropX - 24, dropY, undefined, 'PRIMARY');
+                this.spawnPowerUp(dropX + 24, dropY, undefined, 'SECONDARY');
+                this.wavesSinceLastPowerUpDrop = 0;
+            } else if (alien.guaranteedDropCategory) {
+                this.spawnPowerUp(dropX, dropY, undefined, alien.guaranteedDropCategory);
+                this.wavesSinceLastPowerUpDrop = 0;
+            } else if (alien.type === AlienType.ELITE) {
+                this.spawnPowerUp(dropX, dropY, undefined, 'PRIMARY');
+                this.wavesSinceLastPowerUpDrop = 0;
+            } else if (miniBossTypes.includes(alien.type)) {
+                if (Math.random() < 0.30) {
+                    this.spawnPowerUp(dropX, dropY, undefined, 'SUPPORT');
+                    this.wavesSinceLastPowerUpDrop = 0;
                 }
-            } 
-            else if (alien.type === AlienType.REFLECTOR) {
+            } else if (alien.type === AlienType.REFLECTOR) {
                 const remaining = this.aliens.filter(a => a.active && a.type === AlienType.REFLECTOR && a.squadId === alien.squadId && a.id !== alien.id);
-                if (remaining.length === 0) this.spawnPowerUp(alien.pos.x + alien.width/2 - POWERUP_SIZE.width/2, alien.pos.y + alien.height/2, undefined, 'SUPPORT');
+                if (remaining.length === 0) {
+                    this.spawnPowerUp(dropX, dropY, undefined, 'SUPPORT');
+                    this.wavesSinceLastPowerUpDrop = 0;
+                }
+            } else if (mediumTypes.includes(alien.type)) {
+                // 4% random drop + pity timer (guaranteed drop if 0 drops for >= 2 waves)
+                if (this.wavesSinceLastPowerUpDrop >= 2 || Math.random() < 0.04) {
+                    this.spawnPowerUp(dropX, dropY);
+                    this.wavesSinceLastPowerUpDrop = 0;
+                }
             }
         }
     }
 
-    private handlePlayerHit(sourceVariant: string) {
-        const damage = DAMAGE_VALUES[sourceVariant] || DAMAGE_VALUES['DEFAULT_COLLISION'];
+    private handlePlayerHit(sourceVariant: string, damageOverride?: number) {
+        let damage = damageOverride ?? DAMAGE_VALUES[sourceVariant] ?? DAMAGE_VALUES['DEFAULT_COLLISION'];
+        if (sourceVariant === 'DEFAULT_COLLISION' || sourceVariant === 'KAMIKAZE_COLLISION') {
+            damage = Math.round(damage * (this.player.collisionDamageMult ?? 1.0));
+        }
         this.player.hp -= damage;
         this.callbacks.setHp(this.player.hp);
         this.combo = penalizeComboOnDamage(this.combo);

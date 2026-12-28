@@ -25,49 +25,60 @@ export const PLAYER_BALANCE = {
     }
 };
 
+export const MAX_WEAPON_LEVEL = 5;
+export const OVERCAP_SCORE_BONUS = 250;
+export const OVERCAP_HP_BONUS = 50;
+
 export const WEAPON_BALANCE = {
-    // BEAM (Primary)
+    MAX_LEVEL: MAX_WEAPON_LEVEL,
+    // BEAM (Primary - Precision)
     BEAM: {
-        DAMAGE: 1.5,
+        DAMAGE: 1.6,
         SPEED: 5.5,
-        // Cooldowns per level: [Lvl 0, Lvl 1, ..., Lvl 5, Max]
-        COOLDOWNS: [26, 22, 19, 17, 15, 13, 11] 
+        // Cooldowns per level: [Lvl 0..Lvl 5]
+        COOLDOWNS: [24, 21, 19, 17, 15, 13],
+        PROJECTILES: [1, 1, 2, 2, 3, 4]
     },
     // SPREAD (Crowd Control)
     SPREAD: {
-        DAMAGE: 0.5,
+        DAMAGE: 0.65,
         SPEED: 5.5,
-        COOLDOWN: 25,
-        MAX_PAIRS: 9,
-        BASE_ANGLE: 0.35,
-        ANGLE_INCREMENT: 0.08
+        COOLDOWN: 24,
+        MAX_PAIRS: 5,
+        BASE_ANGLE: 0.22,
+        ANGLE_INCREMENT: 0.10
     },
-    // FLAME (Close Range DPS)
+    // FLAME (Close Range DPS ~170px)
     FLAME: {
-        DAMAGE: 0.45,
-        COOLDOWN: 4,
+        DAMAGE: 0.35,
+        COOLDOWN: 5,
+        PROJECTILES: [0, 1, 2, 2, 3, 4],
+        BURN_DAMAGE: 0.06,
+        BURN_DURATION: 75,
         SPEED_MIN: 7.0,
         SPEED_VAR: 2.0,
         LIFE: 1.0,
         LIFETIME_DECAY: 0.05
     },
-    // SIDEWINDER (Flank)
+    // SIDEWINDER (Flank / Guided)
     SIDEWINDER: {
-        DAMAGE: 1.0,
-        // Cooldowns for [Lvl 1, Lvl 2, Lvl 3]
-        COOLDOWNS: [40, 50, 35],
-        SPEED_Y_BASE: 0, // Starts horizontal
-        WIDTH_OSC: 4     // Oscillation magnitude
+        DAMAGE: 1.4,
+        // Cooldowns for [Lvl 1..Lvl 5]
+        COOLDOWNS: [34, 30, 26, 22, 20],
+        PROJECTILES: [0, 2, 2, 4, 4, 4],
+        SPEED_Y_BASE: -2.2, // Upward trajectory
+        WIDTH_OSC: 4        // Oscillation magnitude
     },
-    // MISSILE (Ultimate)
+    // MISSILE (Burst AoE)
     MISSILE: {
         RELOAD_TIME: 240, // Frames (4 seconds at 60fps)
-        BLAST_DURATION: 0.015, // Fade speed
-        BLAST_DAMAGE_INTERVAL: 6,
+        BLAST_DURATION: 0.02, // Fade speed (~50f)
+        BLAST_DAMAGE_INTERVAL: 10,
+        BLAST_MAX_TICKS: 5,
         STATS: {
-            SMALL: { width: 7, height: 14, radius: 30, damage: 2.0, color: '#fca5a5' },
-            MEDIUM: { width: 11, height: 17, radius: 45, damage: 5.0, color: '#ef4444' },
-            LARGE: { width: 15, height: 18, radius: 75, damage: 10.0, color: '#991b1b' }
+            SMALL: { width: 7, height: 14, radius: 35, damage: 3.0, color: '#fca5a5' },
+            MEDIUM: { width: 11, height: 17, radius: 48, damage: 5.0, color: '#ef4444' },
+            LARGE: { width: 15, height: 18, radius: 68, damage: 7.5, color: '#991b1b' }
         } as Record<MissileSize, { width: number, height: number, radius: number, damage: number, color: string }>
     }
 };
@@ -121,38 +132,87 @@ export const MISSILE_BLAST_DURATION = WEAPON_BALANCE.MISSILE.BLAST_DURATION;
 export const MISSILE_STATS = WEAPON_BALANCE.MISSILE.STATS;
 
 // Sniper Timing (Frames at 60fps)
-export const SNIPER_AIM_DURATION = 120; 
+export const SNIPER_AIM_DURATION = 110; 
 export const SNIPER_LOCK_DURATION = 40;  
-export const SNIPER_COOLDOWN = 180;      
+export const SNIPER_COOLDOWN = 170;      
 
 // Damage Config
 export const DAMAGE_VALUES: Record<string, number> = {
     'ENEMY_NORMAL': 10,
-    'ENEMY_FAST': 15,
-    'ENEMY_HEAVY': 20,
+    'ENEMY_FAST': 12,
+    'ENEMY_HEAVY': 18,
     'ENEMY_SNIPER': 25,
     'ENEMY_DESTRUCTIBLE': 15,
-    'ENEMY_HOMING': 15,
-    'UFO_BEAM': 2, 
-    'BOSS': 30,
+    'ENEMY_HOMING': 18,
+    'ENEMY_GALAXY': 15,
+    'ENEMY_POD': 12,
+    'UFO_BEAM': 3, 
+    'BOSS': 22,
     'KAMIKAZE_COLLISION': 40,
     'DEFAULT_COLLISION': 20
 };
 
-// Difficulty Scaling
+// Difficulty Scaling (Section A.1)
 export const DIFFICULTY_SCALE = {
-  speedMultiplier: 0.025,     
-  fireRateMultiplier: 1.05,   
-  hpMultiplier: 0.2,          
-  spawnRateReduction: 3,      
+  speedMultiplier: 0.08,
+  speedCap: 1.65,
+  bulletSpeedMultiplier: 0.06,
+  bulletSpeedCap: 1.50,
+  fireCooldownReduction: 0.07,
+  fireCooldownMin: 0.60,
+  fireRateMultiplier: 1.07,
+  hpLevelMultiplier: 0.35,
+  hpWaveMultiplier: 0.04,
+  hpCap: 5.0,
+  bossHpLevelMultiplier: 0.45,
+  hpMultiplier: 0.35,
+  spawnRateReduction: 35,
   levelBonus: 500
 };
 
+export const getScaledEnemyHp = (baseHp: number, level: number, wave: number = 1): number => {
+    const l = Math.max(1, level);
+    const w = Math.max(1, wave);
+    const mult = Math.min(DIFFICULTY_SCALE.hpCap, 1 + DIFFICULTY_SCALE.hpLevelMultiplier * (l - 1) + DIFFICULTY_SCALE.hpWaveMultiplier * (w - 1));
+    return Math.max(1, Math.round(baseHp * mult));
+};
+
+export const getScaledBossHp = (baseBossHp: number, level: number): number => {
+    const l = Math.max(1, level);
+    return Math.round(baseBossHp * (1 + DIFFICULTY_SCALE.bossHpLevelMultiplier * (l - 1)));
+};
+
+export const getEnemySpeedMultiplier = (level: number): number => {
+    const l = Math.max(1, level);
+    return Math.min(DIFFICULTY_SCALE.speedCap, 1 + DIFFICULTY_SCALE.speedMultiplier * (l - 1));
+};
+
+export const getEnemyBulletSpeedMultiplier = (level: number): number => {
+    const l = Math.max(1, level);
+    return Math.min(DIFFICULTY_SCALE.bulletSpeedCap, 1 + DIFFICULTY_SCALE.bulletSpeedMultiplier * (l - 1));
+};
+
+export const getEnemyFireCooldownMultiplier = (level: number): number => {
+    const l = Math.max(1, level);
+    return Math.max(DIFFICULTY_SCALE.fireCooldownMin, 1 - DIFFICULTY_SCALE.fireCooldownReduction * (l - 1));
+};
+
+export const getWaveInterval = (level: number): number => {
+    const l = Math.max(1, level);
+    return Math.max(WAVE_CONFIG.minInterval, WAVE_CONFIG.baseInterval - DIFFICULTY_SCALE.spawnRateReduction * (l - 1));
+};
+
+export const getWaveFreezeThreshold = (level: number): number => {
+    const l = Math.max(1, level);
+    return 14 + 2 * l;
+};
+
 export const WAVE_CONFIG = {
-  baseInterval: 720, // 12 Seconds (60fps)
-  minInterval: 240,  // Minimum 4 Seconds cap
+  baseInterval: 600, // 10 Seconds (60fps)
+  minInterval: 120,  // Minimum 2 Seconds cap
+  emptyClearInterval: 90, // 1.5 Seconds when screen cleared
   wavesPerLevel: 15, 
-  maxAliensBase: 3,  
+  maxAliensBase: 14,  
   maxAliensInc: 2    
 };
 
@@ -160,10 +220,14 @@ export const BOSS_SCORE_THRESHOLD = 9999999;
 
 export const PLAYER_SIZE = { width: 64, height: 64 };
 export const ALIEN_SIZE = { width: 36, height: 36 };
+export const INTERCEPTOR_SIZE = { width: 40, height: 36 };
+export const BEAM_CORVETTE_SIZE = { width: 48, height: 44 };
+export const MINELAYER_SIZE = { width: 44, height: 40 };
 export const GUNNER_SIZE = { width: 48, height: 40 }; 
 export const ARTILLERY_SIZE = { width: 60, height: 50 }; 
 export const ELITE_SIZE = { width: 64, height: 64 };
 export const MOTHERSHIP_SIZE = { width: 90, height: 50 }; 
+export const MINI_DREADNOUGHT_SIZE = { width: 76, height: 64 };
 export const KAMIKAZE_SIZE = { width: 20, height: 20 }; 
 export const BOSS_SIZE = { width: 120, height: 100 };
 export const UFO_SIZE = { width: 60, height: 30 };
@@ -192,41 +256,45 @@ export const POWERUP_CYCLES: Record<PowerUpCategory, PowerUpType[]> = {
 };
 
 export const ALIEN_CONFIGS: Record<AlienType, AlienConfig> = {
-  [AlienType.SCOUT]: { hp: 1, score: 50, color: '#d946ef', speed: 0.5, bulletSpeed: 2.2, fireChance: 0.001 }, 
-  [AlienType.FIGHTER]: { hp: 2, score: 100, color: '#22d3ee', speed: 0.5, bulletSpeed: 2.0, fireChance: 0.002 },
-  [AlienType.ASSAULT]: { hp: 6, score: 200, color: '#a3e635', speed: 0.3, bulletSpeed: 1.8, fireChance: 0.003, damagedColor: '#fef08a' },
-  [AlienType.REFLECTOR]: { hp: 5, score: 300, color: '#94a3b8', speed: 0.35, bulletSpeed: 2.2, fireChance: 0.003, shieldHp: 5 },
-  [AlienType.GUNNER]: { hp: 25, score: 800, color: '#f97316', speed: 0.15, bulletSpeed: 3.5, fireChance: 0.006 }, 
-  [AlienType.SNIPER]: { hp: 4, score: 400, color: '#7c3aed', speed: 0.5, bulletSpeed: 12.0, fireChance: 0.0 }, 
-  [AlienType.ELITE]: { hp: 30, score: 1000, color: '#facc15', speed: 0.15, bulletSpeed: 2.5, fireChance: 0.0005, damagedColor: '#fca5a5' },
+  [AlienType.SCOUT]: { hp: 2, score: 50, color: '#d946ef', speed: 0.5, bulletSpeed: 2.8, fireChance: 0.005 }, 
+  [AlienType.FIGHTER]: { hp: 3, score: 100, color: '#22d3ee', speed: 0.5, bulletSpeed: 3.2, fireChance: 0.007 },
+  [AlienType.INTERCEPTOR]: { hp: 4, score: 250, color: '#ec4899', speed: 0.75, bulletSpeed: 4.6, fireChance: 0.009 },
+  [AlienType.ASSAULT]: { hp: 6, score: 200, color: '#a3e635', speed: 0.35, bulletSpeed: 2.6, fireChance: 0.006, damagedColor: '#fef08a' },
+  [AlienType.REFLECTOR]: { hp: 5, score: 300, color: '#94a3b8', speed: 0.35, bulletSpeed: 2.4, fireChance: 0.006, shieldHp: 5 },
+  [AlienType.GUNNER]: { hp: 22, score: 800, color: '#f97316', speed: 0.2, bulletSpeed: 4.2, fireChance: 0.007 }, 
+  [AlienType.SNIPER]: { hp: 4, score: 400, color: '#7c3aed', speed: 0.5, bulletSpeed: 11.0, fireChance: 0.0 }, 
+  [AlienType.BEAM_CORVETTE]: { hp: 14, score: 650, color: '#ef4444', speed: 0.35, bulletSpeed: 0, fireChance: 0 },
+  [AlienType.MINELAYER]: { hp: 12, score: 550, color: '#fbbf24', speed: 0.3, bulletSpeed: 0.9, fireChance: 0 },
+  [AlienType.ELITE]: { hp: 28, score: 1000, color: '#facc15', speed: 0.2, bulletSpeed: 3.0, fireChance: 0.008, damagedColor: '#fca5a5' },
   
-  [AlienType.MOTHERSHIP]: { hp: 60, score: 2000, color: '#4c1d95', speed: 0.2, bulletSpeed: 0, fireChance: 0 }, 
-  [AlienType.ARTILLERY]: { hp: 50, score: 1200, color: '#10b981', speed: 0.2, bulletSpeed: 2.2, fireChance: 0.005 },
+  [AlienType.MOTHERSHIP]: { hp: 60, score: 2000, color: '#a855f7', speed: 0.2, bulletSpeed: 1.9, fireChance: 0 }, 
+  [AlienType.ARTILLERY]: { hp: 55, score: 1500, color: '#10b981', speed: 0.2, bulletSpeed: 2.4, fireChance: 0.005 },
+  [AlienType.MINI_DREADNOUGHT]: { hp: 85, score: 2500, color: '#ea580c', speed: 0.18, bulletSpeed: 4.2, fireChance: 0 },
   
-  [AlienType.SUPREME_MOTHERSHIP]: { hp: 250, score: 5000, color: '#2e1065', speed: 0.1, bulletSpeed: 0, fireChance: 0.02 }, 
-  [AlienType.SUPREME_ARTILLERY]: { hp: 350, score: 6000, color: '#059669', speed: 0.1, bulletSpeed: 2.5, fireChance: 0.01 }, 
-  [AlienType.BOSS]: { hp: 500, score: 10000, color: '#ea580c', speed: 0.1, bulletSpeed: 3.0, fireChance: 0.08, damagedColor: '#fbbf24' },
+  [AlienType.SUPREME_MOTHERSHIP]: { hp: 280, score: 5000, color: '#a855f7', speed: 0.12, bulletSpeed: 1.8, fireChance: 0.02 }, 
+  [AlienType.SUPREME_ARTILLERY]: { hp: 317, score: 6000, color: '#059669', speed: 0.12, bulletSpeed: 2.5, fireChance: 0.01 }, 
+  [AlienType.BOSS]: { hp: 379, score: 10000, color: '#ea580c', speed: 0.12, bulletSpeed: 4.2, fireChance: 0.08, damagedColor: '#fbbf24' },
 
   [AlienType.KAMIKAZE]: { hp: 1, score: 50, color: '#ef4444', speed: 2.0, bulletSpeed: 0, fireChance: 0 }, 
-  [AlienType.JELLYFISH]: { hp: 5, score: 500, color: '#e879f9', speed: 0.3, bulletSpeed: 0, fireChance: 0.005 },
+  [AlienType.JELLYFISH]: { hp: 5, score: 500, color: '#e879f9', speed: 0.3, bulletSpeed: 2.0, fireChance: 0.006 },
   [AlienType.UFO]: { hp: 15, score: 1000, color: '#06b6d4', speed: 0.8, bulletSpeed: 0, fireChance: 0 },
 };
 
 export const COLORS = {
-  bullet: '#ccffcc',
-  enemyBullet: '#ff4444',
-  enemyBulletFast: '#ff00ff',
-  enemyBulletHeavy: '#ffaa00',
-  enemyBulletSniper: '#ff0044',
-  enemyBulletDestructible: '#fdba74', 
+  bullet: '#22d3ee',
+  enemyBullet: '#4ade80',
+  enemyBulletFast: '#ec4899',
+  enemyBulletHeavy: '#fbbf24',
+  enemyBulletSniper: '#ef4444',
+  enemyBulletDestructible: '#fbbf24', 
   text: '#ffffff',
-  powerupBeam: '#f59e0b',    
-  powerupSpread: '#0ea5e9',  
+  powerupBeam: '#22d3ee',    
+  powerupSpread: '#facc15',  
   powerupMissile: '#ef4444', 
   powerupShield: '#06b6d4',
   powerupFlame: '#f97316', 
-  powerupSidewinder: '#a855f7', 
-  powerupRepair: '#84cc16', 
+  powerupSidewinder: '#c084fc', 
+  powerupRepair: '#22c55e', 
   shieldAura: '#06b6d4',
   bombFlash: '#f0f9ff'
 };

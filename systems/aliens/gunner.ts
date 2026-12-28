@@ -2,66 +2,100 @@ import { AlienEntity } from './entity';
 import { nextEntityId } from '../../utils/id';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
-import { PALETTES, ALIEN_CONFIGS, DIFFICULTY_SCALE, CANVAS_HEIGHT } from '../../constants';
+import {
+    COLORS,
+    CANVAS_HEIGHT,
+    getEnemyBulletSpeedMultiplier,
+    getEnemyFireCooldownMultiplier
+} from '../../constants';
+
+const GUNNER_TELEGRAPH_FRAMES = 24;
 
 export class GunnerAlien extends AlienEntity {
+    constructor(props: Alien) {
+        super(props);
+        if (this.fireCooldown === undefined) {
+            this.fireCooldown = 80 + Math.floor(Math.random() * 50);
+        }
+    }
+
     update(ctx: AlienUpdateContext): void {
         const alien: Alien = this;
-    const { player, bullets, currentLevel } = ctx;
-    
-    // Movement: Tracking
-    const targetX = player.pos.x + player.width/2 - alien.width/2;
-    const dx = targetX - alien.pos.x;
-    const maxTrackSpeed = 1.2; 
-    let trackVx = dx * 0.02;
-    if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
-    if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
-    alien.pos.x += trackVx;
-    
-    // Y Movement: Prevent drift off-screen
-    // If it gets too low (> 400), reverse/slow down to hover
-    if (alien.pos.y > CANVAS_HEIGHT - 200) {
-        alien.vy -= 0.05; // Decelerate/Float up
-    } else if (alien.pos.y < 50) {
-        alien.vy += 0.05; // Go down
-    }
-    
-    // Cap vertical speed
-    if (alien.vy > 1) alien.vy = 1;
-    if (alien.vy < -1) alien.vy = -1;
+        const { player, bullets, currentLevel, playSound } = ctx;
 
-    alien.pos.y += alien.vy;
+        // Movement: Tracking
+        const targetX = player.pos.x + player.width / 2 - alien.width / 2;
+        const dx = targetX - alien.pos.x;
+        const maxTrackSpeed = 1.2;
+        let trackVx = dx * 0.02;
+        if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
+        if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
+        alien.pos.x += trackVx;
 
-    // Firing: Burst Logic
-    const config = ALIEN_CONFIGS[alien.type];
-    const fireRateMult = Math.pow(DIFFICULTY_SCALE.fireRateMultiplier, currentLevel - 1);
-    const chance = (config.fireChance || 0.006) * fireRateMult;
-
-    if ((alien.burstRemaining || 0) > 0) {
-        alien.burstTimer = (alien.burstTimer || 0) - 1;
-        if (alien.burstTimer <= 0) {
-            const pCx = player.pos.x + player.width / 2;
-            const pCy = player.pos.y + player.height / 2;
-            const dx = pCx - (alien.pos.x + alien.width / 2);
-            const dy = pCy - (alien.pos.y + alien.height);
-            const angle = Math.atan2(dy, dx);
-            const speed = (config.bulletSpeed || 3) + 2; 
-            const vx = Math.cos(angle) * speed;
-            const vy = Math.sin(angle) * speed;
-            bullets.push({
-               id: nextEntityId(),
-               pos: { x: alien.pos.x + alien.width / 2 - 4, y: alien.pos.y + alien.height },
-               width: 8, height: 16,
-               color: PALETTES.GUNNER['3'], 
-               active: true, velocity: vy, vx: vx, isEnemy: true,
-               bulletType: 'NORMAL', variant: 'ENEMY_NORMAL'
-            });
-            alien.burstRemaining = (alien.burstRemaining || 0) - 1;
-            alien.burstTimer = 10; 
+        if (alien.pos.y > CANVAS_HEIGHT - 200) {
+            alien.vy -= 0.05;
+        } else if (alien.pos.y < 50) {
+            alien.vy += 0.05;
         }
-    } else if (alien.pos.y > 0 && Math.random() < chance) {
-        alien.burstRemaining = 3;
-        alien.burstTimer = 0;
-    }
+
+        if (alien.vy > 1) alien.vy = 1;
+        if (alien.vy < -1) alien.vy = -1;
+        alien.pos.y += alien.vy;
+
+        if (alien.pos.y <= 0) return;
+
+        // 1. Active 3-shot burst on locked angle (spaced 10f)
+        if ((alien.burstRemaining || 0) > 0) {
+            alien.burstTimer = (alien.burstTimer || 0) - 1;
+            if (alien.burstTimer <= 0) {
+                const originX = alien.pos.x + alien.width / 2;
+                const originY = alien.pos.y + alien.height;
+                if (alien.lockedAngle === undefined) {
+                    const pCx = player.pos.x + player.width / 2;
+                    const pCy = player.pos.y + player.height / 2;
+                    alien.lockedAngle = Math.atan2(pCy - originY, pCx - originX);
+                }
+                const angle = alien.lockedAngle;
+                const speed = 4.2 * getEnemyBulletSpeedMultiplier(currentLevel);
+                bullets.push({
+                    id: nextEntityId(),
+                    pos: { x: originX - 3, y: originY },
+                    width: 6, height: 14,
+                    color: COLORS.enemyBulletFast,
+                    active: true, velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
+                    isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
+                });
+                playSound('SHOOT');
+                alien.burstRemaining = (alien.burstRemaining || 0) - 1;
+                alien.burstTimer = 10;
+                if (alien.burstRemaining <= 0) {
+                    alien.lockedAngle = undefined;
+                    alien.fireCooldown = Math.round(150 * getEnemyFireCooldownMultiplier(currentLevel));
+                }
+            }
+            return;
+        }
+
+        // 2. Telegraph 24f amber before burst
+        if ((alien.telegraphTimer || 0) > 0) {
+            alien.telegraphTimer = (alien.telegraphTimer || 0) - 1;
+            if (alien.telegraphTimer <= 0) {
+                const originX = alien.pos.x + alien.width / 2;
+                const originY = alien.pos.y + alien.height;
+                const pCx = player.pos.x + player.width / 2;
+                const pCy = player.pos.y + player.height / 2;
+                alien.lockedAngle = Math.atan2(pCy - originY, pCx - originX);
+                alien.burstRemaining = 3;
+                alien.burstTimer = 0;
+            }
+            return;
+        }
+
+        // 3. Cooldown
+        alien.fireCooldown = (alien.fireCooldown ?? 120) - 1;
+        if (alien.fireCooldown <= 0) {
+            alien.telegraphTimer = GUNNER_TELEGRAPH_FRAMES;
+            alien.telegraphColor = '#fbbf24';
+        }
     }
 }

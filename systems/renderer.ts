@@ -19,6 +19,7 @@ import {
     PALETTES
 } from '../constants';
 import { HD_SHIPS, HD_ENEMIES, getTransparentImageCanvas, getScaledSprite, getFlashSprite, colorToRgba, getGlowSprite } from '../utils/graphics';
+import { getPlayerShieldRadius } from './collisions/utils';
 
 const SHIP_THRUSTER_COLORS: Record<ShipId, string> = {
     MATTEWS: '#38bdf8',
@@ -470,10 +471,20 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             drawGlow(ctx, '#0ea5e9', cx, cy, b.width * 1.2, 0.55);
             drawCachedSprite(ctx, cache, 'BULLET_GALAXY', b.pos.x, b.pos.y, b.width, b.height);
             break;
-        case 'ENEMY_POD':
-            drawGlow(ctx, '#a855f7', cx, cy, b.width * 1.1, 0.5);
+        case 'ENEMY_POD': {
+            const podWarning = b.lifeTime !== undefined && b.lifeTime <= 20;
+            const podPulse = podWarning ? 1.45 + Math.sin(gameTime * 0.9) * 0.35 : 1.1;
+            drawGlow(ctx, '#a855f7', cx, cy, b.width * podPulse, podWarning ? 0.85 : 0.5);
             drawCachedSprite(ctx, cache, 'BULLET_POD', b.pos.x, b.pos.y, b.width, b.height);
+            if (podWarning) {
+                ctx.strokeStyle = '#e879f9';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, cy, b.width * 0.8, 0, Math.PI * 2);
+                ctx.stroke();
+            }
             break;
+        }
         case 'ENEMY_HOMING':
             drawGlow(ctx, '#ec4899', cx, cy, b.width * (1.2 + Math.sin(gameTime * 0.2) * 0.2), 0.65);
             drawCachedSprite(ctx, cache, 'BULLET_HOMING', b.pos.x, b.pos.y, b.width, b.height);
@@ -497,7 +508,7 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
 
     // Shield Aura — Option B Maîtrisée Rotating Hexagonal Energy Dome
     if (player.isShielding && player.shieldEnergy > 0) {
-        const radius = (player.width / 2) * 1.55;
+        const radius = getPlayerShieldRadius(player);
         const pulse = 1 + Math.sin(gameTime * 0.14) * 0.04;
         const r = radius * pulse;
 
@@ -672,6 +683,33 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         }
     }
 
+    // Beam Corvette Vertical Telegraph Guide Line during CHARGE
+    if (alien.type === AlienType.BEAM_CORVETTE && alien.ufoState === 'CHARGE') {
+        const startX = alien.pos.x + alien.width / 2;
+        const startY = alien.pos.y + alien.height;
+        const flash = Math.floor(gameTime / 4) % 2 === 0;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(startX, CANVAS_HEIGHT);
+        ctx.strokeStyle = flash ? '#ffffff' : '#ef4444';
+        ctx.lineWidth = flash ? 2.5 : 1.5;
+        ctx.setLineDash([8, 6]);
+        ctx.globalAlpha = 0.75;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawGlow(ctx, '#ef4444', startX, startY, 18 + Math.sin(gameTime * 0.4) * 4, 0.85);
+        ctx.restore();
+    }
+
+    // Generic Telegraph Muzzle/Core Charge Flash (Kamikaze, Gunner, Elite, Boss, Mini-Boss, etc.)
+    if ((alien.telegraphTimer || 0) > 0 && alien.type !== AlienType.BEAM_CORVETTE && alien.type !== AlienType.UFO) {
+        const tColor = alien.telegraphColor || '#ef4444';
+        const tPulse = 0.55 + Math.abs(Math.sin(gameTime * 0.55)) * 0.4;
+        const tY = alien.type === AlienType.KAMIKAZE ? alien.pos.y + alien.height / 2 : alien.pos.y + alien.height - 2;
+        drawGlow(ctx, tColor, alien.pos.x + alien.width / 2, tY, Math.max(14, alien.width * 0.42), tPulse);
+    }
+
     const alienCx = alien.pos.x + alien.width / 2;
     const alienCy = alien.pos.y + alien.height / 2;
     const isSupreme = alien.type === AlienType.SUPREME_ARTILLERY || alien.type === AlienType.SUPREME_MOTHERSHIP;
@@ -757,7 +795,7 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
     const hdEnemy = HD_ENEMIES[alien.type.toString()];
     if (hdEnemy && hdEnemy.complete && hdEnemy.naturalWidth > 0) {
         const typeKey = alien.type.toString();
-        const maxDim = (alien.type === AlienType.BOSS || alien.type === AlienType.MOTHERSHIP || isSupreme) ? 512 : 256;
+        const maxDim = (alien.type === AlienType.BOSS || alien.type === AlienType.MINI_DREADNOUGHT || alien.type === AlienType.MOTHERSHIP || isSupreme) ? 512 : 256;
         const transparentCanvas = getTransparentImageCanvas(typeKey, hdEnemy, maxDim);
         const baseSource = transparentCanvas || hdEnemy;
         const scaledSource = getScaledSprite(typeKey, baseSource, alien.width, alien.height);
@@ -849,8 +887,11 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         alien.hp < alien.maxHp &&
         (alien.type === AlienType.ELITE ||
             alien.type === AlienType.GUNNER ||
+            alien.type === AlienType.BEAM_CORVETTE ||
+            alien.type === AlienType.MINELAYER ||
             alien.type === AlienType.ARTILLERY ||
-            alien.type === AlienType.MOTHERSHIP)
+            alien.type === AlienType.MOTHERSHIP ||
+            alien.type === AlienType.MINI_DREADNOUGHT)
     ) {
         const barW = alien.width;
         const barH = 3;

@@ -9,6 +9,10 @@ import { GunnerAlien } from './gunner';
 import { ArtilleryAlien } from './artillery';
 import { EliteAlien } from './elite';
 import { UfoAlien } from './ufo';
+import { InterceptorAlien } from './interceptor';
+import { BeamCorvetteAlien } from './beamCorvette';
+import { MinelayerAlien } from './minelayer';
+import { MiniDreadnoughtAlien } from './miniDreadnought';
 import { Alien, AlienType } from '../../types';
 
 export class AlienFactory {
@@ -19,6 +23,9 @@ export class AlienFactory {
             
             case AlienType.BOSS:
                 return new BossAlien(props);
+            
+            case AlienType.MINI_DREADNOUGHT:
+                return new MiniDreadnoughtAlien(props);
             
             case AlienType.MOTHERSHIP:
             case AlienType.SUPREME_MOTHERSHIP:
@@ -42,6 +49,15 @@ export class AlienFactory {
             
             case AlienType.JELLYFISH:
                 return new JellyfishAlien(props);
+
+            case AlienType.INTERCEPTOR:
+                return new InterceptorAlien(props);
+
+            case AlienType.BEAM_CORVETTE:
+                return new BeamCorvetteAlien(props);
+
+            case AlienType.MINELAYER:
+                return new MinelayerAlien(props);
             
             case AlienType.SCOUT:
             case AlienType.FIGHTER:

@@ -3,22 +3,43 @@ import { Alien, AlienType, MovementType } from '../../types';
 import { 
     ALIEN_CONFIGS, 
     ALIEN_SIZE, 
+    INTERCEPTOR_SIZE,
+    BEAM_CORVETTE_SIZE,
+    MINELAYER_SIZE,
     MOTHERSHIP_SIZE, 
+    MINI_DREADNOUGHT_SIZE,
     ARTILLERY_SIZE, 
     GUNNER_SIZE, 
     ELITE_SIZE, 
     KAMIKAZE_SIZE, 
     BOSS_SIZE,
     UFO_SIZE,
-    DIFFICULTY_SCALE 
+    getScaledEnemyHp,
+    getScaledBossHp,
+    getEnemySpeedMultiplier
 } from '../../constants';
 import { AlienFactory } from '../aliens/factory';
 
-export const createAlien = (type: AlienType, x: number, y: number, squadId: string, level: number, overrides: Partial<Alien> = {}): Alien => {
+const BOSS_TYPES = new Set<AlienType>([
+    AlienType.BOSS,
+    AlienType.SUPREME_MOTHERSHIP,
+    AlienType.SUPREME_ARTILLERY
+]);
+
+export const createAlien = (
+    type: AlienType,
+    x: number,
+    y: number,
+    squadId: string,
+    level: number,
+    overrides: Partial<Alien> = {},
+    wave: number = 1
+): Alien => {
     const config = ALIEN_CONFIGS[type];
-    const speedMult = 1 + (level * DIFFICULTY_SCALE.speedMultiplier);
-    const hpAdd = Math.floor((level - 1) * DIFFICULTY_SCALE.hpMultiplier);
-    const hp = Math.floor(config.hp + hpAdd);
+    const speedMult = getEnemySpeedMultiplier(level);
+    const hp = BOSS_TYPES.has(type)
+        ? getScaledBossHp(config.hp, level)
+        : getScaledEnemyHp(config.hp, level, wave);
 
     // Determine dimensions based on type
     let w = ALIEN_SIZE.width;
@@ -28,9 +49,13 @@ export const createAlien = (type: AlienType, x: number, y: number, squadId: stri
     else if (type === AlienType.SUPREME_MOTHERSHIP) { w = 120; h = 70; }
     else if (type === AlienType.SUPREME_ARTILLERY) { w = 100; h = 80; }
     else if (type === AlienType.MOTHERSHIP) { w = MOTHERSHIP_SIZE.width; h = MOTHERSHIP_SIZE.height; }
+    else if (type === AlienType.MINI_DREADNOUGHT) { w = MINI_DREADNOUGHT_SIZE.width; h = MINI_DREADNOUGHT_SIZE.height; }
     else if (type === AlienType.ARTILLERY) { w = ARTILLERY_SIZE.width; h = ARTILLERY_SIZE.height; }
     else if (type === AlienType.GUNNER) { w = GUNNER_SIZE.width; h = GUNNER_SIZE.height; }
     else if (type === AlienType.ELITE) { w = ELITE_SIZE.width; h = ELITE_SIZE.height; }
+    else if (type === AlienType.INTERCEPTOR) { w = INTERCEPTOR_SIZE.width; h = INTERCEPTOR_SIZE.height; }
+    else if (type === AlienType.BEAM_CORVETTE) { w = BEAM_CORVETTE_SIZE.width; h = BEAM_CORVETTE_SIZE.height; }
+    else if (type === AlienType.MINELAYER) { w = MINELAYER_SIZE.width; h = MINELAYER_SIZE.height; }
     else if (type === AlienType.KAMIKAZE) { w = KAMIKAZE_SIZE.width; h = KAMIKAZE_SIZE.height; }
 
     const props: Alien = {
@@ -43,7 +68,7 @@ export const createAlien = (type: AlienType, x: number, y: number, squadId: stri
         scoreValue: config.score,
         hp: hp,
         maxHp: hp,
-        shieldHp: config.shieldHp ? config.shieldHp + Math.floor(level/2) : 0,
+        shieldHp: config.shieldHp ? config.shieldHp + Math.floor(level / 2) : 0,
         movementType: MovementType.SINE, // Default
         startX: x,
         timeOffset: 0,

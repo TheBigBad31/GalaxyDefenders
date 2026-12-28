@@ -1,14 +1,19 @@
 import { AlienEntity } from './entity';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
-import { CANVAS_WIDTH } from '../../constants';
+import {
+    CANVAS_WIDTH,
+    getEnemyBulletSpeedMultiplier,
+    getEnemyFireCooldownMultiplier
+} from '../../constants';
+import { nextEntityId } from '../../utils/id';
 
 export class JellyfishAlien extends AlienEntity {
-    private fireCooldown: number;
-
     constructor(props: Alien) {
         super(props);
-        this.fireCooldown = 90 + Math.floor(Math.random() * 90);
+        if (this.fireCooldown === undefined) {
+            this.fireCooldown = 85 + Math.floor(Math.random() * 65);
+        }
     }
 
     update(ctx: AlienUpdateContext): void {
@@ -17,21 +22,22 @@ export class JellyfishAlien extends AlienEntity {
         this.pos.x += Math.sin(ctx.gameTime * 0.04 + this.timeOffset) * 1.2;
         this.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - this.width, this.pos.x));
 
-        this.fireCooldown--;
-        if (this.fireCooldown <= 0 && this.pos.y > 0 && this.pos.y < 500) {
-            this.fireCooldown = 140 + Math.floor(Math.random() * 60);
+        this.fireCooldown = (this.fireCooldown ?? 165) - 1;
+        if (this.fireCooldown <= 0 && this.pos.y > 0 && this.pos.y < 480) {
+            this.fireCooldown = Math.round(165 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
             ctx.bullets.push({
-                id: `pod-${Date.now()}-${Math.random()}`,
+                id: nextEntityId(),
                 pos: { x: this.pos.x + this.width / 2 - 7, y: this.pos.y + this.height },
                 width: 14,
                 height: 14,
                 color: '#a855f7',
                 active: true,
-                velocity: 2.2,
+                velocity: 2.0 * getEnemyBulletSpeedMultiplier(ctx.currentLevel),
                 vx: 0,
                 isEnemy: true,
                 variant: 'ENEMY_POD',
-                lifeTime: 90,
+                lifeTime: 85,
+                damage: 12
             });
         }
     }

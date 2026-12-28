@@ -13,128 +13,273 @@ import { spawnPincer } from '../formations/pincer';
 import { spawnMeteorShower } from '../formations/meteorShower';
 import { spawnHunterKiller } from '../formations/hunterKiller';
 
-type SpawnStrategy = 'SWARM' | 'STRIKE' | 'ESCORT' | 'PHALANX' | 'PINCER' | 'METEOR' | 'HUNTER';
+const spawnSupportUnits = (
+    types: AlienType[],
+    level: number,
+    wave: number,
+    squadIndex: number
+): Alien[] => {
+    const squadId = `support-${Date.now()}-${squadIndex}`;
+    const gap = 140;
+    const startX = CANVAS_WIDTH / 2 - ((types.length - 1) * gap) / 2;
+    return types.map((type, idx) =>
+        createAlien(type, Math.max(50, Math.min(CANVAS_WIDTH - 90, startX + idx * gap)), -120 - squadIndex * 80, squadId, level, {
+            movementType: MovementType.SINE,
+            startX: Math.max(50, Math.min(CANVAS_WIDTH - 90, startX + idx * gap)),
+            timeOffset: idx * 30
+        }, wave)
+    );
+};
+
+export const getBossTypeForLevel = (level: number): AlienType => {
+    const cycleIndex = (Math.max(1, level) - 1) % 3;
+    if (cycleIndex === 0) return AlienType.SUPREME_MOTHERSHIP;
+    if (cycleIndex === 1) return AlienType.SUPREME_ARTILLERY;
+    return AlienType.BOSS;
+};
 
 export const spawnWaveEnemies = (currentLevel: number, currentWave: number): Alien[] => {
     const allEnemies: Alien[] = [];
+    const L = Math.max(1, currentLevel);
+    const W = Math.max(1, Math.min(15, currentWave));
 
     // --- BOSS WAVE LOGIC (Wave 15) ---
-    if (currentWave === 15) {
-        let bossType: AlienType = AlienType.SUPREME_MOTHERSHIP;
-        if (currentLevel === 2) bossType = AlienType.SUPREME_ARTILLERY;
-        if (currentLevel >= 3) bossType = AlienType.BOSS;
-
-        const boss = createAlien(bossType, CANVAS_WIDTH/2, -150, `boss-${Date.now()}`, currentLevel, {
-            movementType: currentLevel === 1 ? MovementType.SINE : MovementType.HOVER,
+    if (W === 15) {
+        const bossType = getBossTypeForLevel(L);
+        const boss = createAlien(bossType, CANVAS_WIDTH / 2, -150, `boss-${Date.now()}`, L, {
+            movementType: bossType === AlienType.SUPREME_MOTHERSHIP ? MovementType.SINE : MovementType.HOVER,
             spawnTimer: 120,
             burstRemaining: 0,
             burstTimer: 120,
             spiralAngle: 0,
             gatlingTimer: 180,
-            isGatlingFiring: true
-        });
-        boss.pos.x -= boss.width/2;
+            isGatlingFiring: false
+        }, W);
+        boss.pos.x -= boss.width / 2;
         boss.startX = boss.pos.x;
         allEnemies.push(boss);
         return allEnemies;
     }
 
-    // --- WAVE COMPOSITION LOGIC ---
-    let squadsToSpawn = 1;
-    let strategy: SpawnStrategy = 'SWARM';
-    let forcedElite = false;
-
-    // Progression Design (15 Waves)
-    if (currentWave <= 2) {
-        strategy = 'SWARM';
-    } 
-    else if (currentWave === 3) {
-        squadsToSpawn = 2;
-        strategy = 'PINCER';
-    }
-    else if (currentWave === 4 || currentWave === 8) {
-        strategy = 'STRIKE';
-        forcedElite = true;
-    }
-    else if (currentWave === 5) {
-        strategy = 'METEOR';
-    }
-    else if (currentWave === 6) {
-        squadsToSpawn = 2;
-        // Logic handled below
-    }
-    else if (currentWave === 7) {
-        strategy = 'ESCORT';
-    }
-    else if (currentWave === 9) {
-        strategy = 'HUNTER';
-    }
-    else if (currentWave === 10 || currentWave === 11) {
-        squadsToSpawn = 3;
-    }
-    else if (currentWave === 12) {
-        squadsToSpawn = 2;
-        strategy = 'METEOR';
-    }
-    else if (currentWave >= 13 && currentWave <= 14) {
-        squadsToSpawn = 4;
-    }
-
-    // Generate Squads
-    for (let i = 0; i < squadsToSpawn; i++) {
-        let currentStrategy: SpawnStrategy = strategy;
-
-        // For multi-squad waves, mix it up
-        if (squadsToSpawn > 1 && strategy !== 'METEOR' && strategy !== 'PINCER') {
-            const roll = Math.random();
-            if (currentWave >= 12) {
-                // Chaos mode
-                if (roll < 0.2) currentStrategy = 'ESCORT';
-                else if (roll < 0.4) currentStrategy = 'HUNTER';
-                else if (roll < 0.6) currentStrategy = 'PINCER';
-                else if (roll < 0.8) currentStrategy = 'PHALANX';
-                else currentStrategy = 'METEOR';
-            } else {
-                // Structured Multi-wave
-                if (i === 0) currentStrategy = 'PHALANX'; 
-                else if (i === 1) currentStrategy = 'HUNTER';
-                else currentStrategy = 'SWARM'; 
-            }
-        }
-
-        let squad: Alien[] = [];
-        
-        switch (currentStrategy) {
-            case 'STRIKE':
-                squad = spawnStrikeWing(currentLevel, i, forcedElite ? AlienType.ELITE : undefined);
+    // --- PROGRESSIVE WAVE TABLE (Section A.3: L1 -> L2 -> L3 -> L4+) ---
+    if (L === 1) {
+        // Sector 1 — Initiation (basic -> medium, no post-boss variants)
+        switch (W) {
+            case 1:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT], count: 5, wave: W }));
                 break;
-            case 'ESCORT':
-                squad = spawnHeavyEscort(currentLevel, i);
+            case 2:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT], count: 6, wave: W }));
                 break;
-            case 'PHALANX':
-                squad = spawnPhalanx(currentLevel, i);
+            case 3:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.FIGHTER], perSide: 3, wave: W }));
                 break;
-            case 'PINCER':
-                squad = spawnPincer(currentLevel, i);
+            case 4:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.FIGHTER, backType: AlienType.SCOUT, frontCols: 4, backCols: 2, wave: W }));
                 break;
-            case 'METEOR':
-                squad = spawnMeteorShower(currentLevel, i);
+            case 5:
+                allEnemies.push(...spawnHunterKiller(L, 0, { units: [AlienType.ASSAULT, AlienType.ASSAULT], wave: W }));
                 break;
-            case 'HUNTER':
-                squad = spawnHunterKiller(currentLevel, i);
+            case 6:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT], count: 5, wave: W }));
+                allEnemies.push(...spawnPincer(L, 1, { pool: [AlienType.FIGHTER], perSide: 2, wave: W }));
                 break;
-            case 'SWARM':
+            case 7:
+                allEnemies.push(...spawnMeteorShower(L, 0, { pool: [AlienType.SCOUT], count: 8, wave: W }));
+                break;
+            case 8:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.REFLECTOR, backType: AlienType.FIGHTER, frontCols: 3, backCols: 3, wave: W }));
+                break;
+            case 9:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ASSAULT, { innerWingType: AlienType.FIGHTER, outerWingType: AlienType.FIGHTER, wave: W }));
+                break;
+            case 10:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.ASSAULT, backType: AlienType.SNIPER, frontCols: 3, backCols: 2, wave: W }));
+                break;
+            case 11:
+                allEnemies.push(...spawnHunterKiller(L, 0, { units: [AlienType.ASSAULT, AlienType.ASSAULT, AlienType.ASSAULT], wave: W }));
+                allEnemies.push(...spawnSwarm(L, 1, { pool: [AlienType.SCOUT], count: 5, wave: W }));
+                break;
+            case 12:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.FIGHTER, outerWingType: AlienType.FIGHTER, wave: W }));
+                break;
+            case 13:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.FIGHTER], perSide: 3, wave: W }));
+                allEnemies.push(...spawnHunterKiller(L, 1, { units: [AlienType.ASSAULT, AlienType.ASSAULT], wave: W }));
+                break;
+            case 14:
             default:
-                squad = spawnSwarm(currentLevel, i);
+                allEnemies.push(...spawnHeavyEscort(L, 0, {
+                    forcedHeavyType: AlienType.ELITE,
+                    guards: [AlienType.REFLECTOR, AlienType.REFLECTOR, AlienType.SNIPER, AlienType.SNIPER],
+                    wave: W
+                }));
                 break;
         }
-        
-        allEnemies.push(...squad);
+    } else if (L === 2) {
+        // Level 2 — Post-Boss 1 (unlocks MOTHERSHIP, INTERCEPTOR, GUNNER, JELLYFISH)
+        switch (W) {
+            case 1:
+            case 2:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT, AlienType.FIGHTER], count: 6, wave: W }));
+                break;
+            case 3:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.FIGHTER, AlienType.INTERCEPTOR], perSide: 3, wave: W }));
+                break;
+            case 4:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ASSAULT, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.INTERCEPTOR, wave: W }));
+                break;
+            case 5:
+                allEnemies.push(...spawnMeteorShower(L, 0, { pool: [AlienType.SCOUT, AlienType.KAMIKAZE], count: 8, wave: W }));
+                break;
+            case 6:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.FIGHTER, AlienType.FIGHTER], wave: W }));
+                break;
+            case 7:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.ASSAULT, backType: AlienType.SNIPER, frontCols: 3, backCols: 2, wave: W }));
+                break;
+            case 8:
+                allEnemies.push(...spawnHunterKiller(L, 0, { units: [AlienType.GUNNER, AlienType.GUNNER, AlienType.JELLYFISH, AlienType.JELLYFISH], wave: W }));
+                break;
+            case 9:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.INTERCEPTOR], perSide: 2, wave: W }));
+                allEnemies.push(...spawnSwarm(L, 1, { pool: [AlienType.JELLYFISH], count: 5, wave: W }));
+                break;
+            case 10:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.FIGHTER, outerWingType: AlienType.SNIPER, wave: W }));
+                break;
+            case 11:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                break;
+            case 12:
+                allEnemies.push(...spawnMeteorShower(L, 0, { pool: [AlienType.SCOUT, AlienType.KAMIKAZE], count: 8, wave: W }));
+                allEnemies.push(...spawnHunterKiller(L, 1, { units: [AlienType.GUNNER, AlienType.GUNNER], wave: W }));
+                break;
+            case 13:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.ASSAULT, backType: AlienType.SNIPER, frontCols: 3, backCols: 2, wave: W }));
+                allEnemies.push(...spawnHunterKiller(L, 1, { units: [AlienType.GUNNER, AlienType.GUNNER], wave: W }));
+                break;
+            case 14:
+            default:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnStrikeWing(L, 1, AlienType.ASSAULT, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.INTERCEPTOR, wave: W }));
+                break;
+        }
+    } else if (L === 3) {
+        // Level 3 — Post-Boss 2 (unlocks ARTILLERY, BEAM_CORVETTE, MINELAYER, UFO)
+        switch (W) {
+            case 1:
+            case 2:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.FIGHTER, AlienType.INTERCEPTOR], count: 6, wave: W }));
+                break;
+            case 3:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.INTERCEPTOR, AlienType.JELLYFISH], perSide: 3, wave: W }));
+                break;
+            case 4:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.ASSAULT, backType: AlienType.MINELAYER, frontCols: 3, backCols: 2, wave: W }));
+                break;
+            case 5:
+                allEnemies.push(...spawnHunterKiller(L, 0, { units: [AlienType.GUNNER, AlienType.BEAM_CORVETTE, AlienType.GUNNER], wave: W }));
+                break;
+            case 6:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.ARTILLERY, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                break;
+            case 7:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.SNIPER, wave: W }));
+                break;
+            case 8:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.FIGHTER, AlienType.INTERCEPTOR], count: 6, wave: W }));
+                allEnemies.push(...spawnSupportUnits([AlienType.BEAM_CORVETTE, AlienType.BEAM_CORVETTE], L, W, 1));
+                break;
+            case 9:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.SNIPER, AlienType.SNIPER], wave: W }));
+                break;
+            case 10:
+                allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.REFLECTOR, backTypes: [AlienType.MINELAYER, AlienType.SNIPER], frontCols: 3, backCols: 2, wave: W }));
+                break;
+            case 11:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.ARTILLERY, guards: [AlienType.BEAM_CORVETTE, AlienType.BEAM_CORVETTE], wave: W }));
+                break;
+            case 12:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.MINELAYER, outerWingType: AlienType.INTERCEPTOR, wave: W }));
+                break;
+            case 13:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnPincer(L, 1, { pool: [AlienType.INTERCEPTOR], perSide: 2, wave: W }));
+                allEnemies.push(...spawnSwarm(L, 2, { pool: [AlienType.JELLYFISH], count: 5, wave: W }));
+                break;
+            case 14:
+            default:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.ARTILLERY, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnStrikeWing(L, 1, AlienType.ELITE, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.SNIPER, wave: W }));
+                allEnemies.push(...spawnMeteorShower(L, 2, { pool: [AlienType.SCOUT, AlienType.KAMIKAZE], count: 8, wave: W }));
+                break;
+        }
+    } else {
+        // Level 4+ — Post-Boss 3 (unlocks MINI_DREADNOUGHT + veteran mixed squads, max 1 mini-boss per wave)
+        switch (W) {
+            case 1:
+            case 2:
+                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.INTERCEPTOR, AlienType.JELLYFISH], count: 7, wave: W }));
+                break;
+            case 3:
+                allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.INTERCEPTOR], perSide: 3, wave: W }));
+                allEnemies.push(...spawnSupportUnits([AlienType.MINELAYER, AlienType.MINELAYER], L, W, 1));
+                break;
+            case 4:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.INTERCEPTOR, wave: W }));
+                break;
+            case 5:
+                allEnemies.push(...spawnMeteorShower(L, 0, { pool: [AlienType.SCOUT, AlienType.KAMIKAZE], count: 9, wave: W }));
+                allEnemies.push(...spawnSupportUnits([AlienType.BEAM_CORVETTE], L, W, 1));
+                break;
+            case 6:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MINI_DREADNOUGHT, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                break;
+            case 7:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.MINELAYER, AlienType.MINELAYER], wave: W }));
+                break;
+            case 8:
+                allEnemies.push(...spawnHunterKiller(L, 0, { units: [AlienType.GUNNER, AlienType.BEAM_CORVETTE, AlienType.BEAM_CORVETTE, AlienType.GUNNER], wave: W }));
+                break;
+            case 9:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.ARTILLERY, guards: [AlienType.SNIPER, AlienType.SNIPER], wave: W }));
+                break;
+            case 10:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MINI_DREADNOUGHT, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnPincer(L, 1, { pool: [AlienType.INTERCEPTOR], perSide: 3, wave: W }));
+                break;
+            case 11:
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.ELITE, { innerWingType: AlienType.INTERCEPTOR, outerWingType: AlienType.SNIPER, wave: W }));
+                allEnemies.push(...spawnHunterKiller(L, 1, { units: [AlienType.GUNNER, AlienType.GUNNER], wave: W }));
+                break;
+            case 12:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: L % 2 === 0 ? AlienType.MOTHERSHIP : AlienType.ARTILLERY, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnSwarm(L, 1, { pool: [AlienType.INTERCEPTOR, AlienType.JELLYFISH], count: 6, wave: W }));
+                allEnemies.push(...spawnPincer(L, 2, { pool: [AlienType.INTERCEPTOR], perSide: 2, wave: W }));
+                break;
+            case 13:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MINI_DREADNOUGHT, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnSupportUnits([AlienType.BEAM_CORVETTE, AlienType.BEAM_CORVETTE], L, W, 1));
+                allEnemies.push(...spawnPincer(L, 2, { pool: [AlienType.INTERCEPTOR], perSide: 2, wave: W }));
+                break;
+            case 14:
+            default:
+                allEnemies.push(...spawnHeavyEscort(L, 0, { forcedHeavyType: AlienType.MINI_DREADNOUGHT, guards: [AlienType.REFLECTOR, AlienType.REFLECTOR], wave: W }));
+                allEnemies.push(...spawnStrikeWing(L, 1, AlienType.ELITE, { innerWingType: AlienType.MINELAYER, outerWingType: AlienType.SNIPER, wave: W }));
+                allEnemies.push(...spawnMeteorShower(L, 2, { pool: [AlienType.SCOUT, AlienType.KAMIKAZE], count: 9, wave: W }));
+                break;
+        }
     }
 
-    // --- Rare UFO Check ---
-    if (currentLevel >= 4 && Math.random() < 0.12) {
-        allEnemies.push(spawnUfo(currentLevel));
+    // --- Guaranteed PRIMARY Power-Up Drop on W4, W8, W12 leader ---
+    if ((W === 4 || W === 8 || W === 12) && allEnemies.length > 0) {
+        allEnemies[0].guaranteedDropCategory = 'PRIMARY';
+    }
+
+    // --- Rare UFO Check (L3+, 10%) ---
+    if (L >= 3 && Math.random() < 0.10) {
+        allEnemies.push(spawnUfo(L));
     }
 
     return allEnemies;

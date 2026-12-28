@@ -32,14 +32,18 @@ export type PowerUpCategory = 'PRIMARY' | 'SECONDARY' | 'SUPPORT';
 export enum AlienType {
   SCOUT = 'SCOUT',
   FIGHTER = 'FIGHTER',
+  INTERCEPTOR = 'INTERCEPTOR',
   ASSAULT = 'ASSAULT',
   REFLECTOR = 'REFLECTOR',
   GUNNER = 'GUNNER',
   SNIPER = 'SNIPER',
+  BEAM_CORVETTE = 'BEAM_CORVETTE',
+  MINELAYER = 'MINELAYER',
   ARTILLERY = 'ARTILLERY', 
   SUPREME_ARTILLERY = 'SUPREME_ARTILLERY',
   UFO = 'UFO',
   ELITE = 'ELITE',
+  MINI_DREADNOUGHT = 'MINI_DREADNOUGHT',
   BOSS = 'BOSS',
   MOTHERSHIP = 'MOTHERSHIP', 
   SUPREME_MOTHERSHIP = 'SUPREME_MOTHERSHIP',
@@ -127,8 +131,17 @@ export interface Player extends Entity {
   shieldEnergy: number; // 0 to 100
   maxShieldEnergy: number;
   shieldRegenRate: number; // Dynamic regen rate
+  shieldRadiusMult?: number;
+  shieldRadius?: number;
+  shieldHealOnDeflect?: number;
+  shieldReflectDamage?: number;
   isShielding: boolean; // Is the button held down?
   
+  // Ship passives
+  missileReloadMult?: number;
+  burnDuration?: number;
+  sidewinderHomingFromLvl1?: boolean;
+  collisionDamageMult?: number;
   magnetRadius?: number; // For Micka
 }
 
@@ -151,22 +164,27 @@ export interface Alien extends Entity {
   spawnTimer?: number; 
   squadId?: string;
   vx?: number; 
-  phase?: 'PROTECT' | 'TRACKING' | 'LOCKED' | 'CHARGE'; 
+  phase?: 'PROTECT' | 'TRACKING' | 'TELEGRAPH' | 'LOCKED' | 'CHARGE'; 
   parentAlienId?: string; 
   protectTimer?: number; 
   lockedVector?: { x: number, y: number }; 
+  lockedAngle?: number;
   hasFired?: boolean; 
   returnTimer?: number; // Time until alien returns to screen (for loopers)
   spiralAngle?: number; // For boss patterns
   gatlingTimer?: number; // Boss gatling state timer
   isGatlingFiring?: boolean; // Boss gatling state
+  fireCooldown?: number;
+  telegraphTimer?: number;
+  telegraphColor?: string;
+  guaranteedDropCategory?: PowerUpCategory;
   
   // Sniper specific
   sniperPhase?: 'AIMING' | 'LOCKED' | 'COOLDOWN';
   aimAngle?: number;
   sniperTimer?: number;
   
-  // UFO specific
+  // UFO / Beam Corvette specific
   ufoState?: 'PATROL' | 'CHARGE' | 'BEAM';
   beamTimer?: number;
   hitFlashTimer?: number;
@@ -189,6 +207,8 @@ export interface Bullet extends Entity {
   life?: number;
   damage?: number; // Added damage property
   homing?: boolean;
+  isMine?: boolean;
+  hitCooldown?: number;
 }
 
 export interface PowerUp extends Entity {
@@ -228,6 +248,7 @@ export interface BlastZone {
     damage: number; 
     damageTimer: number; // Timer to throttle damage frequency
     damageInterval: number; // Interval for damage ticks
+    ticksRemaining?: number;
 }
 
 export interface Star {
