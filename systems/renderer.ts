@@ -44,9 +44,10 @@ const getHitFlashCanvas = (width: number, height: number): { canvas: HTMLCanvasE
         hitFlashCtx = hitFlashCanvas.getContext('2d');
     }
     if (!hitFlashCtx) return null;
-    if (hitFlashCanvas.width !== width || hitFlashCanvas.height !== height) {
-        hitFlashCanvas.width = width;
-        hitFlashCanvas.height = height;
+    // Grow-only scratch canvas avoids GPU backing-store reallocation when enemies of different sizes are damaged in the same frame
+    if (hitFlashCanvas.width < width || hitFlashCanvas.height < height) {
+        hitFlashCanvas.width = Math.max(hitFlashCanvas.width, width);
+        hitFlashCanvas.height = Math.max(hitFlashCanvas.height, height);
     } else {
         hitFlashCtx.clearRect(0, 0, width, height);
     }
@@ -1014,11 +1015,11 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
                 ctx.drawImage(flashSprite, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
             }
         } else if (isCriticalDmg || isLightOrHeavyDmg) {
-            const flashW = transparentCanvas ? transparentCanvas.width : hdEnemy.naturalWidth;
-            const flashH = transparentCanvas ? transparentCanvas.height : hdEnemy.naturalHeight;
+            const flashW = Math.max(1, Math.round(alien.width));
+            const flashH = Math.max(1, Math.round(alien.height));
             const flash = getHitFlashCanvas(flashW, flashH);
             if (flash) {
-                flash.ctx.drawImage(baseSource, 0, 0, flashW, flashH);
+                flash.ctx.drawImage(scaledSource, 0, 0, flashW, flashH);
                 flash.ctx.globalCompositeOperation = 'source-atop';
                 if (isCriticalDmg) {
                     const critPulse = 0.22 + Math.abs(Math.sin(gameTime * 0.32 + alien.timeOffset)) * 0.36;
@@ -1029,7 +1030,7 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
                 }
                 flash.ctx.fillRect(0, 0, flashW, flashH);
                 flash.ctx.globalCompositeOperation = 'source-over';
-                ctx.drawImage(flash.canvas, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
+                ctx.drawImage(flash.canvas, 0, 0, flashW, flashH, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
             }
         }
 

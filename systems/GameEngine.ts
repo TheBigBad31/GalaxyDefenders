@@ -14,10 +14,13 @@ import {
 import { PALETTES } from '../constants/palettes';
 import { generateAllSprites } from '../utils/graphics';
 import { createPowerUp, spawnWaveEnemies } from './spawning';
+import { createAlien } from './formations/utils';
 import { drawGame } from './renderer';
 import { playSound } from '../services/audioService';
 import { updateAlien } from './aliens/manager';
+import { AlienUpdateContext } from './aliens/types';
 import { updateBullet } from './bullets/manager';
+import { BulletUpdateContext } from './bullets/types';
 import { getInputState, InputState } from './input';
 import { handleCollisions } from './collisions';
 import { SpatialGrid } from './collisions/SpatialGrid';
@@ -71,6 +74,9 @@ export class GameEngine {
     private ufoRef: Alien | null = null;
     private particleSeq: number = 0;
     private collisionCtx: any;
+    private boundCreateExplosion: GameEngine['createExplosion'];
+    private alienUpdateCtx: AlienUpdateContext;
+    private bulletUpdateCtx: BulletUpdateContext;
     
     // Wave Management
     private wave: number = 0;
@@ -103,6 +109,28 @@ export class GameEngine {
 
         // Initial Dummy Player
         this.player = this.createDefaultPlayer();
+        this.boundCreateExplosion = this.createExplosion.bind(this);
+
+        // Reusable hot-loop update contexts (zero per-frame object / closure allocation)
+        this.alienUpdateCtx = {
+            gameTime: 0,
+            currentLevel: 1,
+            player: this.player,
+            aliens: this.aliens,
+            bullets: this.bullets,
+            particles: this.particles,
+            playSound,
+            createExplosion: this.boundCreateExplosion
+        };
+        this.bulletUpdateCtx = {
+            bullet: null as any,
+            bullets: this.bullets,
+            gameTime: 0,
+            particles: this.particles,
+            playSound,
+            player: this.player,
+            aliens: this.aliens
+        };
 
         // Reusable collision context (zero per-frame object / closure allocation)
         const scoreRef = { current: this.score };
@@ -120,7 +148,7 @@ export class GameEngine {
             scoreRef,
             setScore: (s: number) => { this.score = s; this.callbacks.setScore(s); },
             setHp: (hp: number) => { this.player.hp = hp; this.callbacks.setHp(hp); },
-            createExplosion: this.createExplosion.bind(this),
+            createExplosion: this.boundCreateExplosion,
             playSound,
             triggerMissileBlast: this.triggerMissileBlast.bind(this),
             handleGameOver: this.handleGameOver.bind(this),
@@ -275,6 +303,8 @@ export class GameEngine {
         this.powerUps = [];
         this.blastZones = [];
         this.bossActive = false;
+        this.bossRef = null;
+        this.ufoRef = null;
         
         // Reset UI
         this.callbacks.setLevel(1);
@@ -296,14 +326,15 @@ export class GameEngine {
     }
 
     public spawnAlien(type: AlienType) {
-        const config = ALIEN_CONFIGS[type];
         const startX = CANVAS_WIDTH / 2 - 20;
-        this.aliens.push({
-            id: `debug-${Date.now()}`, pos: { x: startX, y: 100 },
-            width: 36, height: 36, color: config.color, active: true,
-            type: type, scoreValue: config.score, hp: config.hp, maxHp: config.hp,
-            movementType: MovementType.STRAIGHT, startX: startX, timeOffset: 0, vy: 0.5, squadId: 'debug'
-        });
+        this.aliens.push(
+            createAlien(type, startX, 100, 'debug', this.level, {
+                movementType: MovementType.STRAIGHT,
+                startX,
+                timeOffset: 0,
+                vy: 0.5
+            })
+        );
     }
 
     public spawnPowerUp(x?: number, y?: number, specificType?: PowerUpType, specificCategory?: PowerUpCategory) {
@@ -719,42 +750,58 @@ export class GameEngine {
     }
 
     private updateEntities() {
-        // Aliens
-        this.aliens.forEach(alien => {
-            if (!alien.active) return;
+        // Aliens (reused context + indexed loop: zero per-entity allocation)
+        const aCtx = this.alienUpdateCtx;
+        aCtx.gameTime = this.gameTime;
+        aCtx.currentLevel = this.level;
+        aCtx.player = this.player;
+        aCtx.aliens = this.aliens;
+        aCtx.bullets = this.bullets;
+        aCtx.particles = this.particles;
+
+        const aliens = this.aliens;
+        for (let i = 0; i < aliens.length; i++) {
+            const alien = aliens[i];
+            if (!alien.active) continue;
             if (alien.burnTimer && alien.burnTimer > 0) {
                 alien.burnTimer--;
                 alien.hp -= alien.burnDamage || 0.05;
                 if (alien.hp <= 0) {
                     this.handleAlienHit(alien);
-                    return;
+                    continue;
                 }
             }
-            updateAlien(alien, {
-                gameTime: this.gameTime, currentLevel: this.level,
-                player: this.player, aliens: this.aliens,
-                bullets: this.bullets, particles: this.particles,
-                playSound, createExplosion: this.createExplosion.bind(this)
-            });
-            const isBoss = [AlienType.BOSS, AlienType.SUPREME_MOTHERSHIP, AlienType.SUPREME_ARTILLERY].includes(alien.type);
+            updateAlien(alien, aCtx);
+            const isBoss = isSupremeBoss(alien.type);
             const isOffScreen = alien.pos.y > CANVAS_HEIGHT + 200 || alien.pos.y < -300;
             const isLooper = alien.movementType === MovementType.CROSS_SCREEN || (alien.returnTimer && alien.returnTimer > 0);
             if (!isBoss && isOffScreen && !isLooper) alien.active = false;
-        });
+        }
 
-        // Bullets
-        this.bullets.forEach(bullet => {
-            updateBullet({ bullet, bullets: this.bullets, gameTime: this.gameTime, particles: this.particles, playSound, player: this.player, aliens: this.aliens });
-        });
+        // Bullets (reused context + indexed loop: zero per-bullet allocation)
+        const bCtx = this.bulletUpdateCtx;
+        bCtx.bullets = this.bullets;
+        bCtx.gameTime = this.gameTime;
+        bCtx.particles = this.particles;
+        bCtx.player = this.player;
+        bCtx.aliens = this.aliens;
+
+        const bullets = this.bullets;
+        for (let i = 0; i < bullets.length; i++) {
+            bCtx.bullet = bullets[i];
+            updateBullet(bCtx);
+        }
 
         // Particles
-        this.particles.forEach(p => {
+        const particles = this.particles;
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
             p.pos.x += p.velocity.x;
             p.pos.y += p.velocity.y;
             if (p.type === 'SPARK') { p.velocity.x *= 0.95; p.velocity.y *= 0.95; }
             if (p.type === 'SMOKE') { p.velocity.x *= 0.9; p.velocity.y *= 0.9; }
             p.life -= (p.decay || 0.04);
-        });
+        }
     }
 
     private cleanupEntities() {
@@ -920,7 +967,7 @@ export class GameEngine {
         }
 
         if (isSupremeBoss(alien.type) && alien.hp > 0) {
-            checkBossPhaseTransition(alien, this.createExplosion.bind(this), playSound);
+            checkBossPhaseTransition(alien, this.boundCreateExplosion, playSound);
         }
 
         if (alien.hp <= 0) {

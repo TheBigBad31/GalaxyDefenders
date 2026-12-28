@@ -36,6 +36,7 @@ export class MiniDreadnoughtAlien extends AlienEntity {
         let vx = dx * 0.018;
         if (vx > 1.0) vx = 1.0;
         if (vx < -1.0) vx = -1.0;
+        this.vx = vx;
         this.pos.x += vx;
         this.pos.y = Math.min(85, this.pos.y + Math.max(0.5, this.vy));
 

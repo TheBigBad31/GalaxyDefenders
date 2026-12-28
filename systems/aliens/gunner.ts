@@ -30,6 +30,7 @@ export class GunnerAlien extends AlienEntity {
         let trackVx = dx * 0.02;
         if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
         if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
+        alien.vx = trackVx;
         alien.pos.x += trackVx;
 
         if (alien.pos.y > CANVAS_HEIGHT - 200) {
