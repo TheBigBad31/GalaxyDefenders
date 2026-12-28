@@ -2,8 +2,11 @@
 import { Alien } from '../../types';
 import { AlienUpdateContext } from './types';
 import { AlienEntity } from './entity';
+import { tickBossVisualTimers } from './bossModules';
 
 export const updateAlien = (alien: Alien, ctx: AlienUpdateContext) => {
+    tickBossVisualTimers(alien);
+
     // Shared Logic: Return Timer (e.g. for loopers off screen)
     if (alien.returnTimer !== undefined && alien.returnTimer > 0) {
         alien.returnTimer--;

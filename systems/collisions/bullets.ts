@@ -1,7 +1,8 @@
 import { CollisionContext } from './types';
-import { checkCollision } from './utils';
+import { checkCollision, getHitbox } from './utils';
 import { AlienType, Alien } from '../../types';
 import { COLORS, PALETTES } from '../../constants';
+import { findHitModule } from '../aliens/bossModules';
 
 const handleEnemyBullet = (bullet: any, ctx: CollisionContext) => {
     const { bullets, player, setHp, createExplosion, playSound, handlePlayerHit } = ctx;
@@ -82,7 +83,8 @@ const handlePlayerBullet = (bullet: any, ctx: CollisionContext) => {
                 bullet.active = false;
                 alien.burnTimer = 90;
                 alien.burnDamage = 0.05;
-                handleAlienHit(alien, bullet.damage || 0.25);
+                const hitMod = alien.modules?.length ? findHitModule(alien, getHitbox(bullet)) : null;
+                handleAlienHit(alien, bullet.damage || 0.25, hitMod?.id);
             }
             // C. Reflector Logic (Shield reflection)
             else if (alien.type === AlienType.REFLECTOR && (alien.shieldHp || 0) > 0) {
@@ -106,7 +108,8 @@ const handlePlayerBullet = (bullet: any, ctx: CollisionContext) => {
             // D. Standard Hit
             else {
                 bullet.active = false;
-                handleAlienHit(alien, bullet.damage || 1);
+                const hitMod = alien.modules?.length ? findHitModule(alien, getHitbox(bullet)) : null;
+                handleAlienHit(alien, bullet.damage || 1, hitMod?.id);
             }
             
             break; // Bullet handles one alien at a time

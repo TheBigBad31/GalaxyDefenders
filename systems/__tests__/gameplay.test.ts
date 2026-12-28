@@ -7,7 +7,7 @@ import {
     tickCombo,
     penalizeComboOnDamage
 } from '../combo';
-import { isBossPhase2, checkBossPhaseTransition } from '../aliens/bossPhase';
+import { isBossPhase2, getBossPhase, checkBossPhaseTransition } from '../aliens/bossPhase';
 import { Alien, AlienType, MovementType } from '../../types';
 
 describe('Combo & Multiplier System', () => {
@@ -54,7 +54,7 @@ describe('Combo & Multiplier System', () => {
     });
 });
 
-describe('Boss Phase 2 Transition', () => {
+describe('Boss 3-Phase Transitions', () => {
     const makeBoss = (hp: number, maxHp: number): Alien => ({
         id: 'boss-1',
         pos: { x: 300, y: 50 },
@@ -66,30 +66,42 @@ describe('Boss Phase 2 Transition', () => {
         scoreValue: 5000,
         hp,
         maxHp,
+        bossPhase: 1,
         movementType: MovementType.HOVER,
         vy: 0,
         startX: 300,
         timeOffset: 0
     });
 
-    it('detects phase 2 only at or below 50% HP', () => {
-        expect(isBossPhase2(makeBoss(51, 100))).toBe(false);
-        expect(isBossPhase2(makeBoss(50, 100))).toBe(true);
-        expect(isBossPhase2(makeBoss(10, 100))).toBe(true);
+    it('detects phases at 65% and 30% HP thresholds', () => {
+        expect(getBossPhase(makeBoss(66, 100))).toBe(1);
+        expect(isBossPhase2(makeBoss(66, 100))).toBe(false);
+        expect(getBossPhase(makeBoss(65, 100))).toBe(2);
+        expect(isBossPhase2(makeBoss(65, 100))).toBe(true);
+        expect(getBossPhase(makeBoss(31, 100))).toBe(2);
+        expect(getBossPhase(makeBoss(30, 100))).toBe(3);
     });
 
-    it('triggers shockwave explosion and sound once on transition to phase 2', () => {
-        const boss = makeBoss(50, 100);
+    it('triggers shockwave explosion and sound once per phase transition', () => {
+        const boss = makeBoss(65, 100);
         const createExplosion = vi.fn();
         const playSound = vi.fn();
 
-        expect(checkBossPhaseTransition(boss, createExplosion, playSound)).toBe(true);
+        expect(checkBossPhaseTransition(boss, createExplosion, playSound)).toBe(2);
         expect(boss.bossPhase).toBe(2);
+        expect(boss.phaseTransitionTimer).toBe(30);
         expect(createExplosion).toHaveBeenCalledTimes(1);
         expect(playSound).toHaveBeenCalledWith('EXPLOSION');
 
-        // Subsequent checks do not re-trigger
-        expect(checkBossPhaseTransition(boss, createExplosion, playSound)).toBe(false);
+        // Subsequent checks in Phase 2 do not re-trigger
+        expect(checkBossPhaseTransition(boss, createExplosion, playSound)).toBeNull();
         expect(createExplosion).toHaveBeenCalledTimes(1);
+
+        // Transition to Phase 3
+        boss.hp = 30;
+        expect(checkBossPhaseTransition(boss, createExplosion, playSound)).toBe(3);
+        expect(boss.bossPhase).toBe(3);
+        expect(createExplosion).toHaveBeenCalledTimes(2);
+        expect(playSound).toHaveBeenCalledWith('BOSS_SPAWN');
     });
 });

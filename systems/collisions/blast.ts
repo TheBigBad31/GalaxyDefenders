@@ -1,6 +1,7 @@
 
 import { Alien } from '../../types';
 import { CollisionContext } from './types';
+import { findBlastHitModules, hasActivePeripheralModules, hasActiveShieldGen } from '../aliens/bossModules';
 
 export const handleBlastZones = (ctx: CollisionContext) => {
     const { blastZones, particles, handleAlienHit, createExplosion, grid } = ctx;
@@ -44,11 +45,26 @@ export const handleBlastZones = (ctx: CollisionContext) => {
                 if (!alien.active) return;
                 if (alien.returnTimer && alien.returnTimer > 0) return;
 
+                const baseDamage = zone.damage || 0.5;
+                if (alien.modules && alien.modules.length > 0) {
+                    const hitMods = findBlastHitModules(alien, zone.x, zone.y, zone.radius);
+                    if (hitMods.length > 0) {
+                        const coreProtected = hasActiveShieldGen(alien) || hasActivePeripheralModules(alien);
+                        for (let m = 0; m < hitMods.length; m++) {
+                            if (!alien.active) break;
+                            const mod = hitMods[m];
+                            const dmg = mod.kind === 'CORE' && coreProtected ? baseDamage * 0.7 : baseDamage;
+                            handleAlienHit(alien, dmg, mod.id);
+                        }
+                        return;
+                    }
+                }
+
                 const center = { x: alien.pos.x + alien.width/2, y: alien.pos.y + alien.height/2 };
                 const dist = Math.hypot(center.x - zone.x, center.y - zone.y);
                 
                 if (dist < zone.radius) {
-                    handleAlienHit(alien, zone.damage || 0.5);
+                    handleAlienHit(alien, baseDamage);
                 }
             });
         }

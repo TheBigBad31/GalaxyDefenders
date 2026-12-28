@@ -635,6 +635,185 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
     ctx.restore();
 };
 
+const renderBossModules = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: number) => {
+    const modules = alien.modules;
+    if (!modules || modules.length === 0) return;
+
+    const halfW = alien.width / 2;
+    const halfH = alien.height / 2;
+    const phase = alien.bossPhase ?? 1;
+    const smokeSprite = getSmokeSpriteCanvas();
+    let hasActiveShield = false;
+
+    for (let i = 0; i < modules.length; i++) {
+        if (!modules[i].destroyed && modules[i].kind === 'SHIELD_GEN') {
+            hasActiveShield = true;
+            break;
+        }
+    }
+
+    // 1. Phase 2 & 3 hull energy fissures (thin 1.5-2px vector cracks, Level 2 matte-safe)
+    if (phase >= 2) {
+        const prevOp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        const fissureAlpha = phase === 3
+            ? 0.45 + Math.abs(Math.sin(gameTime * 0.38)) * 0.15
+            : 0.32 + Math.abs(Math.sin(gameTime * 0.18)) * 0.13;
+        ctx.globalAlpha = fissureAlpha;
+        ctx.strokeStyle = phase === 3 ? '#ef4444' : '#f59e0b';
+        ctx.lineWidth = phase === 3 ? 2 : 1.5;
+
+        ctx.beginPath();
+        // Left fracture
+        ctx.moveTo(-halfW * 0.08, -halfH * 0.05);
+        ctx.lineTo(-halfW * 0.32, -halfH * 0.22);
+        ctx.lineTo(-halfW * 0.54, -halfH * 0.10);
+        // Right fracture
+        ctx.moveTo(halfW * 0.08, -halfH * 0.05);
+        ctx.lineTo(halfW * 0.34, -halfH * 0.20);
+        ctx.lineTo(halfW * 0.56, -halfH * 0.06);
+        // Lower fractures
+        ctx.moveTo(-halfW * 0.06, halfH * 0.08);
+        ctx.lineTo(-halfW * 0.26, halfH * 0.36);
+        ctx.moveTo(halfW * 0.06, halfH * 0.08);
+        ctx.lineTo(halfW * 0.28, halfH * 0.38);
+        ctx.stroke();
+
+        // Crisp #ffffff inner core filament
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.8;
+        ctx.globalAlpha = fissureAlpha * 0.7;
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = prevOp;
+    }
+
+    // 2. Active Shield Generator protective cyan arc
+    if (hasActiveShield) {
+        const shieldPulse = 0.38 + Math.sin(gameTime * 0.14) * 0.12;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = shieldPulse;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfW * 0.92, halfH * 0.88, 0, Math.PI * 0.12, Math.PI * 0.88);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfW * 0.92, halfH * 0.88, 0, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+    }
+
+    // 3. Per-module visuals (charred craters, smoke, sparks, hit flash, micro HP bars, exposed core)
+    for (let i = 0; i < modules.length; i++) {
+        const mod = modules[i];
+        const mCx = mod.offsetX + mod.width / 2 - halfW;
+        const mCy = mod.offsetY + mod.height / 2 - halfH;
+
+        if (mod.kind === 'CORE') {
+            if (phase === 3) {
+                const prevOp = ctx.globalCompositeOperation;
+                ctx.globalCompositeOperation = 'lighter';
+                const pulse = 0.5 + Math.sin(gameTime * 0.38) * 0.5;
+                const coreR = Math.min(mod.width, mod.height) * (0.28 + pulse * 0.1);
+                drawGlow(ctx, '#ef4444', mCx, mCy, coreR * 2.4, 0.45 + pulse * 0.15);
+                ctx.fillStyle = '#ef4444';
+                ctx.globalAlpha = 0.75;
+                ctx.beginPath();
+                ctx.arc(mCx, mCy, coreR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.globalAlpha = 0.85 + pulse * 0.15;
+                ctx.beginPath();
+                ctx.arc(mCx, mCy, coreR * 0.52, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = prevOp;
+            }
+            continue;
+        }
+
+        if (mod.destroyed) {
+            // Charred dark crater (Level 2 matte)
+            const rx = mod.width * 0.36;
+            const ry = mod.height * 0.34;
+            ctx.fillStyle = '#0f172a';
+            ctx.globalAlpha = 0.88;
+            ctx.beginPath();
+            ctx.ellipse(mCx, mCy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Rising volumetric smoke from destroyed subsystem (cached offscreen sprite)
+            const smokePhase = ((gameTime * 0.045 + i * 0.37) % 1);
+            const puffSize = Math.max(mod.width, mod.height) * (0.55 + smokePhase * 0.65);
+            ctx.globalAlpha = (1 - smokePhase) * 0.52;
+            ctx.drawImage(
+                smokeSprite,
+                mCx - puffSize / 2,
+                mCy - smokePhase * 20 - puffSize / 2,
+                puffSize,
+                puffSize
+            );
+            ctx.globalAlpha = 1;
+
+            // Occasional electrical spark on destroyed socket
+            if ((gameTime + i * 7) % 14 < 3) {
+                const prevOp = ctx.globalCompositeOperation;
+                ctx.globalCompositeOperation = 'lighter';
+                const sx = mCx + Math.sin(gameTime * 1.7 + i) * rx * 0.8;
+                const sy = mCy + Math.cos(gameTime * 2.1 + i) * ry * 0.8;
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(mCx, mCy);
+                ctx.lineTo(sx, sy);
+                ctx.stroke();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = prevOp;
+            }
+            continue;
+        }
+
+        // Active SHIELD_GEN node indicator
+        if (mod.kind === 'SHIELD_GEN') {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.55 + Math.sin(gameTime * 0.2 + i) * 0.2;
+            ctx.beginPath();
+            ctx.arc(mCx, mCy, Math.min(mod.width, mod.height) * 0.35, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+
+        // Module hit flash
+        if ((mod.hitFlashTimer || 0) > 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.fillRect(mCx - mod.width / 2, mCy - mod.height / 2, mod.width, mod.height);
+        }
+
+        // Micro HP bar on damaged peripheral module
+        if (mod.maxHp > 0 && mod.hp < mod.maxHp) {
+            const barW = Math.max(16, mod.width * 0.8);
+            const barH = 3;
+            const bx = mCx - barW / 2;
+            const by = mCy - mod.height / 2 - 5;
+            const ratio = Math.max(0, Math.min(1, mod.hp / mod.maxHp));
+            ctx.fillStyle = 'rgba(9, 6, 23, 0.85)';
+            ctx.fillRect(bx, by, barW, barH);
+            ctx.fillStyle = mod.kind === 'SHIELD_GEN'
+                ? '#38bdf8'
+                : ratio > 0.5 ? '#f59e0b' : '#ef4444';
+            ctx.fillRect(bx, by, barW * ratio, barH);
+        }
+    }
+};
+
 const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: number, player: Player, cache: Record<string, HTMLCanvasElement>) => {
     if (!alien.active) return;
     
@@ -723,10 +902,32 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         ctx.restore();
     }
 
-    // Boss Phase 2 Visual Surge Aura (Overdrive)
+    // Boss Phase 2 (Crimson-Gold Overdrive) & Phase 3 (Critical Exposed Core) Auras
+    // Capped alpha per ART_BIBLE.md (<=0.45 P2, <=0.60 P3) to preserve projectile readability
     if (alien.bossPhase === 2) {
-        const phasePulse = 0.55 + Math.sin(gameTime * 0.22) * 0.25;
-        drawGlow(ctx, '#ef4444', alienCx, alienCy, Math.max(alien.width, alien.height) * 0.9, phasePulse);
+        const phasePulse = 0.30 + Math.sin(gameTime * 0.20) * 0.14;
+        drawGlow(ctx, '#f59e0b', alienCx, alienCy, Math.max(alien.width, alien.height) * 0.92, phasePulse);
+        drawGlow(ctx, '#f43f5e', alienCx, alienCy, Math.max(alien.width, alien.height) * 0.72, phasePulse * 0.85);
+    } else if (alien.bossPhase === 3) {
+        const critPulse = 0.42 + Math.abs(Math.sin(gameTime * 0.38)) * 0.18;
+        drawGlow(ctx, '#ef4444', alienCx, alienCy, Math.max(alien.width, alien.height) * 0.98, critPulse);
+    }
+
+    // Phase Transition Shockwave Ring (30 frames)
+    if (alien.phaseTransitionTimer && alien.phaseTransitionTimer > 0) {
+        const progress = 1 - alien.phaseTransitionTimer / 30;
+        const maxR = Math.max(alien.width, alien.height) * 1.45;
+        const r = 20 + progress * maxR;
+        const prevOp = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+        ctx.strokeStyle = alien.bossPhase === 3 ? '#ffffff' : '#f59e0b';
+        ctx.lineWidth = Math.max(1.5, 4 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(alienCx, alienCy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = prevOp;
     }
 
     // Dynamic Enemy Motion Transform (banking with horizontal vx + organic jellyfish pulse)
@@ -842,6 +1043,10 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         }
     } else {
         drawCachedSprite(ctx, cache, spriteKey, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
+    }
+
+    if (alien.modules && alien.modules.length > 0) {
+        renderBossModules(ctx, alien, gameTime);
     }
     ctx.restore();
 

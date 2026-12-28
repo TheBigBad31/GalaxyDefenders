@@ -22,6 +22,8 @@ import { getInputState, InputState } from './input';
 import { handleCollisions } from './collisions';
 import { SpatialGrid } from './collisions/SpatialGrid';
 import { ComboState, createComboState, incrementCombo, tickCombo, penalizeComboOnDamage } from './combo';
+import { applyModularDamage, getBossModuleStats, isSupremeBoss } from './aliens/bossModules';
+import { checkBossPhaseTransition } from './aliens/bossPhase';
 
 export interface GameCallbacks {
     setScore: (score: number) => void;
@@ -64,7 +66,7 @@ export class GameEngine {
     private spriteCache: Record<string, HTMLCanvasElement> = {};
     private grid: SpatialGrid;
     private bossActive: boolean = false;
-    private lastBossHp: number = -1;
+    private lastBossStatusKey: string = '';
     private bossRef: Alien | null = null;
     private ufoRef: Alien | null = null;
     private particleSeq: number = 0;
@@ -288,7 +290,7 @@ export class GameEngine {
         
         this.lastUiShield = -1;
         this.lastUiMissile = -1;
-        this.lastBossHp = -1;
+        this.lastBossStatusKey = '';
     }
 
     public spawnAlien(type: AlienType) {
@@ -387,7 +389,7 @@ export class GameEngine {
             const a = aliens[i];
             if (!a.active) continue;
             if (a.type === AlienType.UFO) ufo = a;
-            else if (a.type === AlienType.BOSS || a.type === AlienType.SUPREME_MOTHERSHIP || a.type === AlienType.SUPREME_ARTILLERY) {
+            else if (isSupremeBoss(a.type)) {
                 boss = a;
             }
         }
@@ -395,20 +397,27 @@ export class GameEngine {
         this.ufoRef = ufo;
 
         if (boss) {
-            if (this.lastBossHp !== boss.hp) {
-                 this.callbacks.setBossStatus({
-                     active: true,
-                     name: boss.type.replace(/_/g, ' '),
-                     hp: boss.hp,
-                     maxHp: boss.maxHp,
-                     color: boss.color
-                 });
-                 this.lastBossHp = boss.hp;
+            const phase = boss.bossPhase ?? 1;
+            const modStats = getBossModuleStats(boss);
+            const key = `${boss.id}:${Math.ceil(boss.hp)}:${phase}:${modStats.activeModules}/${modStats.totalModules}:${modStats.shieldProtected}`;
+            if (this.lastBossStatusKey !== key) {
+                this.callbacks.setBossStatus({
+                    active: true,
+                    name: boss.type.replace(/_/g, ' '),
+                    hp: boss.hp,
+                    maxHp: boss.maxHp,
+                    color: boss.color,
+                    phase,
+                    activeModules: modStats.activeModules,
+                    totalModules: modStats.totalModules,
+                    shieldProtected: modStats.shieldProtected
+                });
+                this.lastBossStatusKey = key;
             }
         } else {
-            if (this.lastBossHp !== -1) {
+            if (this.lastBossStatusKey !== '') {
                 this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
-                this.lastBossHp = -1;
+                this.lastBossStatusKey = '';
             }
         }
     }
@@ -838,13 +847,73 @@ export class GameEngine {
         });
     }
 
-    private handleAlienHit(alien: Alien, damage: number = 1) {
+    private handleAlienHit(alien: Alien, damage: number = 1, moduleId?: string) {
         if (!alien.active) return;
-        alien.hp -= damage;
-        alien.hitFlashTimer = 4;
         let explosionColor = alien.color;
         if ((PALETTES as any)[alien.type]) explosionColor = (PALETTES as any)[alien.type]['1'];
-        this.createExplosion(alien.pos.x + alien.width/2, alien.pos.y + alien.height/2, explosionColor, 'SMALL');
+
+        if (alien.modules && alien.modules.length > 0) {
+            const result = applyModularDamage(alien, damage, moduleId);
+            alien.hitFlashTimer = 4;
+
+            if (result.shieldAbsorbed) {
+                this.createExplosion(result.impactPos.x, result.impactPos.y, '#38bdf8', 'SMALL');
+            } else {
+                this.createExplosion(result.impactPos.x, result.impactPos.y, explosionColor, 'SMALL');
+            }
+
+            if (result.moduleDestroyed && result.hitModule) {
+                const mod = result.hitModule;
+                this.combo = incrementCombo(this.combo, 1);
+                this.callbacks.setCombo?.(this.combo);
+                const bonus = mod.scoreBonus * this.combo.multiplier;
+                this.score += bonus;
+                this.callbacks.setScore(this.score);
+
+                this.createExplosion(result.impactPos.x, result.impactPos.y, '#f59e0b', 'LARGE');
+                playSound('EXPLOSION');
+
+                this.particles.push({
+                    id: nextEntityId(),
+                    pos: { x: result.impactPos.x, y: result.impactPos.y - 8 },
+                    velocity: { x: 0, y: -0.9 },
+                    life: 1.0,
+                    color: '#fde047',
+                    size: 13,
+                    type: 'TEXT',
+                    text: `${mod.label} DOWN`,
+                    decay: 0.018
+                });
+                this.particles.push({
+                    id: nextEntityId(),
+                    pos: { x: result.impactPos.x, y: result.impactPos.y + 8 },
+                    velocity: { x: 0, y: -0.7 },
+                    life: 1.0,
+                    color: '#38bdf8',
+                    size: 12,
+                    type: 'TEXT',
+                    text: `+${bonus}`,
+                    decay: 0.02
+                });
+
+                if (mod.dropCategory) {
+                    this.spawnPowerUp(
+                        result.impactPos.x - POWERUP_SIZE.width / 2,
+                        result.impactPos.y,
+                        undefined,
+                        mod.dropCategory
+                    );
+                }
+            }
+        } else {
+            alien.hp -= damage;
+            alien.hitFlashTimer = 4;
+            this.createExplosion(alien.pos.x + alien.width/2, alien.pos.y + alien.height/2, explosionColor, 'SMALL');
+        }
+
+        if (isSupremeBoss(alien.type) && alien.hp > 0) {
+            checkBossPhaseTransition(alien, this.createExplosion.bind(this), playSound);
+        }
 
         if (alien.hp <= 0) {
             alien.active = false;

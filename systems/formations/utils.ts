@@ -13,6 +13,8 @@ import {
     DIFFICULTY_SCALE 
 } from '../../constants';
 import { AlienFactory } from '../aliens/factory';
+import { createBossModules, isSupremeBoss } from '../aliens/bossModules';
+import { nextEntityId } from '../../utils/id';
 
 export const createAlien = (type: AlienType, x: number, y: number, squadId: string, level: number, overrides: Partial<Alien> = {}): Alien => {
     const config = ALIEN_CONFIGS[type];
@@ -33,8 +35,10 @@ export const createAlien = (type: AlienType, x: number, y: number, squadId: stri
     else if (type === AlienType.ELITE) { w = ELITE_SIZE.width; h = ELITE_SIZE.height; }
     else if (type === AlienType.KAMIKAZE) { w = KAMIKAZE_SIZE.width; h = KAMIKAZE_SIZE.height; }
 
+    const modules = createBossModules(type, level);
+
     const props: Alien = {
-        id: `alien-${Date.now()}-${Math.random()}`,
+        id: nextEntityId(),
         pos: { x, y },
         width: w, height: h,
         color: config.color,
@@ -44,6 +48,8 @@ export const createAlien = (type: AlienType, x: number, y: number, squadId: stri
         hp: hp,
         maxHp: hp,
         shieldHp: config.shieldHp ? config.shieldHp + Math.floor(level/2) : 0,
+        bossPhase: isSupremeBoss(type) ? 1 : undefined,
+        modules: modules.length > 0 ? modules : undefined,
         movementType: MovementType.SINE, // Default
         startX: x,
         timeOffset: 0,
