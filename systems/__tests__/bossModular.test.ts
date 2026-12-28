@@ -228,10 +228,13 @@ describe('Boss Modular Damage Rules & Destruction', () => {
 
 describe('Module Destruction Disables Associated Attacks & 3-Phase Patterns', () => {
     it('BossAlien stops left/right gatling guns when turrets are destroyed and fires BOSS bullet-hell in P3', () => {
-        const boss = createAlien(AlienType.BOSS, 300, 50, 'boss-sq', 1) as BossAlien;
+        const boss = createAlien(AlienType.BOSS, 300, 50, 'boss-sq', 1, {
+            isGatlingFiring: true,
+            gatlingTimer: 180,
+        }) as BossAlien;
         const bullets1: Bullet[] = [];
         boss.update(makeUpdateCtx({ gameTime: 12, bullets: bullets1 }));
-        const gatlingAll = bullets1.filter((b) => b.variant === 'ENEMY_NORMAL');
+        const gatlingAll = bullets1.filter((b) => b.variant === 'BOSS');
         expect(gatlingAll.length).toBe(4);
 
         // Destroy left turret -> only 2 gatling bullets
@@ -239,13 +242,13 @@ describe('Module Destruction Disables Associated Attacks & 3-Phase Patterns', ()
         expect(isModuleActive(boss, 'turret-l')).toBe(false);
         const bullets2: Bullet[] = [];
         boss.update(makeUpdateCtx({ gameTime: 12, bullets: bullets2 }));
-        expect(bullets2.filter((b) => b.variant === 'ENEMY_NORMAL').length).toBe(2);
+        expect(bullets2.filter((b) => b.variant === 'BOSS').length).toBe(2);
 
         // Destroy right turret -> 0 gatling bullets
         boss.modules!.find((m) => m.id === 'turret-r')!.destroyed = true;
         const bullets3: Bullet[] = [];
         boss.update(makeUpdateCtx({ gameTime: 12, bullets: bullets3 }));
-        expect(bullets3.filter((b) => b.variant === 'ENEMY_NORMAL').length).toBe(0);
+        expect(bullets3.filter((b) => b.variant === 'BOSS').length).toBe(0);
 
         // Phase 3: triple spiral + 12-bullet ring using readable 'BOSS' variant
         boss.hp = boss.maxHp * 0.2;

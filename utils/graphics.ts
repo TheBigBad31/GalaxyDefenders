@@ -240,11 +240,15 @@ const enemyPaths: Record<string, string> = {
     'JELLYFISH': '/assets/enemies/enemy_jellyfish.png',
     'BOSS': '/assets/enemies/enemy_boss.png',
     'MOTHERSHIP': '/assets/enemies/enemy_mothership.png',
+    'MINI_DREADNOUGHT': '/assets/enemies/enemy_mini_dreadnought.png',
+    'INTERCEPTOR': '/assets/enemies/enemy_interceptor.png',
+    'BEAM_CORVETTE': '/assets/enemies/enemy_beam_corvette.png',
+    'MINELAYER': '/assets/enemies/enemy_minelayer.png',
     'SUPREME_ARTILLERY': '/assets/enemies/enemy_supreme_artillery.png',
     'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_supreme_mothership.png',
 };
 
-const LARGE_SPRITE_KEYS = new Set(['BOSS', 'MOTHERSHIP', 'SUPREME_ARTILLERY', 'SUPREME_MOTHERSHIP']);
+const LARGE_SPRITE_KEYS = new Set(['BOSS', 'MOTHERSHIP', 'MINI_DREADNOUGHT', 'SUPREME_ARTILLERY', 'SUPREME_MOTHERSHIP']);
 
 // Preload HD ship & enemy PNG assets and pre-process transparency on load
 if (typeof window !== 'undefined') {

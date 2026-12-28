@@ -2,7 +2,14 @@ import { nextEntityId } from '../../utils/id';
 
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
-import { COLORS, SNIPER_AIM_DURATION, SNIPER_LOCK_DURATION, SNIPER_COOLDOWN } from '../../constants';
+import {
+    COLORS,
+    SNIPER_AIM_DURATION,
+    SNIPER_LOCK_DURATION,
+    SNIPER_COOLDOWN,
+    getEnemyBulletSpeedMultiplier,
+    getEnemyFireCooldownMultiplier
+} from '../../constants';
 import { AlienEntity } from './entity';
 
 export class SniperAlien extends AlienEntity {
@@ -15,39 +22,36 @@ export class SniperAlien extends AlienEntity {
     }
 
     update(ctx: AlienUpdateContext) {
-        const { player, bullets, createExplosion, playSound } = ctx;
+        const { player, bullets, createExplosion, playSound, currentLevel } = ctx;
 
         // Movement: Patrol top area
         const t = (ctx.gameTime + this.timeOffset) * 0.02;
-        this.pos.x = this.startX + Math.sin(t * 0.2) * 30; // Slower Sine
+        this.pos.x = this.startX + Math.sin(t * 0.2) * 30;
         if (this.pos.y < 120) this.pos.y += this.vy;
-        
-        // SNIPER STATE MACHINE
+
+        // SNIPER STATE MACHINE (Aim 110f -> Lock 40f -> Cooldown 170f * cdMult)
         if (this.sniperPhase === 'AIMING') {
-            // Track angle to player
             const centerX = this.pos.x + this.width / 2;
-            const centerY = this.pos.y + this.height; 
+            const centerY = this.pos.y + this.height;
             const targetX = player.pos.x + player.width / 2;
             const targetY = player.pos.y + player.height / 2;
             this.aimAngle = Math.atan2(targetY - centerY, targetX - centerX);
-            
+
             if (this.sniperTimer) this.sniperTimer--;
             if (this.sniperTimer !== undefined && this.sniperTimer <= 0) {
                 this.sniperPhase = 'LOCKED';
                 this.sniperTimer = SNIPER_LOCK_DURATION;
-                playSound('SHIELD'); // Warning sound
+                playSound('SHIELD');
             }
         } else if (this.sniperPhase === 'LOCKED') {
-            // Angle is frozen
             if (this.sniperTimer) this.sniperTimer--;
             if (this.sniperTimer !== undefined && this.sniperTimer <= 0) {
-                // FIRE!
                 this.sniperPhase = 'COOLDOWN';
-                this.sniperTimer = SNIPER_COOLDOWN;
-                
+                this.sniperTimer = Math.round(SNIPER_COOLDOWN * getEnemyFireCooldownMultiplier(currentLevel));
+
                 const centerX = this.pos.x + this.width / 2;
                 const centerY = this.pos.y + this.height;
-                const speed = 12.0; // Very Fast
+                const speed = 11.0 * getEnemyBulletSpeedMultiplier(currentLevel);
                 const vx = Math.cos(this.aimAngle || 0) * speed;
                 const vy = Math.sin(this.aimAngle || 0) * speed;
 
@@ -57,7 +61,7 @@ export class SniperAlien extends AlienEntity {
                     width: 4, height: 16,
                     color: COLORS.enemyBulletSniper,
                     active: true, velocity: vy, vx: vx, isEnemy: true,
-                    bulletType: 'FAST', variant: 'ENEMY_SNIPER'
+                    bulletType: 'FAST', variant: 'ENEMY_SNIPER', damage: 25
                 });
                 createExplosion(centerX, centerY, COLORS.enemyBulletSniper, 'SMALL');
                 playSound('SHOOT');

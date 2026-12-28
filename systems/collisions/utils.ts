@@ -1,6 +1,11 @@
 
-import { AlienType } from '../../types';
+import { AlienType, Player } from '../../types';
 import { PLAYER_BALANCE, ENEMY_BALANCE } from '../../constants';
+
+export const getPlayerShieldRadius = (player: Pick<Player, 'width' | 'shieldRadius' | 'shieldRadiusMult'>): number => {
+    if (player.shieldRadius !== undefined) return player.shieldRadius;
+    return (player.width / 2) * (player.shieldRadiusMult ?? PLAYER_BALANCE.SHIELD.RADIUS_MULT);
+};
 
 export const getHitbox = (entity: any) => {
     let reductionX = 0;
@@ -8,41 +13,57 @@ export const getHitbox = (entity: any) => {
 
     // 1. PLAYER
     if (entity.id === 'player') {
-         // High Res Sprite (64x64):
-         // The visible ship area is roughly a cross shape.
-         reductionX = PLAYER_BALANCE.HITBOX.X_REDUCTION; 
-         reductionY = PLAYER_BALANCE.HITBOX.Y_REDUCTION; 
+        reductionX = PLAYER_BALANCE.HITBOX.X_REDUCTION;
+        reductionY = PLAYER_BALANCE.HITBOX.Y_REDUCTION;
     }
     // 2. ALIENS
     else if (entity.type) {
         const t = entity.type as AlienType;
-        if ([AlienType.SCOUT, AlienType.FIGHTER, AlienType.KAMIKAZE, AlienType.JELLYFISH, AlienType.ELITE].includes(t)) {
-            // Agile/Small enemies: Generous hitbox reduction
-            reductionX = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION; 
+        if ([AlienType.SCOUT, AlienType.FIGHTER, AlienType.INTERCEPTOR, AlienType.KAMIKAZE, AlienType.JELLYFISH, AlienType.ELITE].includes(t)) {
+            reductionX = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
-        } else if ([AlienType.BOSS, AlienType.MOTHERSHIP, AlienType.SUPREME_MOTHERSHIP, AlienType.ARTILLERY, AlienType.SUPREME_ARTILLERY, AlienType.UFO].includes(t)) {
-            // Massive enemies: Less reduction
+        } else if ([AlienType.BOSS, AlienType.MINI_DREADNOUGHT, AlienType.MOTHERSHIP, AlienType.SUPREME_MOTHERSHIP, AlienType.ARTILLERY, AlienType.SUPREME_ARTILLERY, AlienType.UFO].includes(t)) {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
         } else {
-            // Standard Heavy
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.DEFAULT_REDUCTION;
             reductionY = 0.20;
         }
     }
     // 3. PROJECTILES
     else if (entity.variant) {
-        if (['ENEMY_HOMING', 'ENEMY_GALAXY', 'PLAYER_MISSILE', 'UFO_BEAM'].includes(entity.variant)) {
-             reductionX = 0.0;
-             reductionY = 0.0; 
+        if (entity.variant === 'ENEMY_HOMING') {
+            // Reduced hitbox 18x18 centered (5px grace on 28x28 orb)
+            const w = Math.min(entity.width, 18);
+            const h = Math.min(entity.height, 18);
+            return {
+                x: entity.pos.x + (entity.width - w) / 2,
+                y: entity.pos.y + (entity.height - h) / 2,
+                width: w,
+                height: h
+            };
+        }
+        if (entity.variant === 'ENEMY_GALAXY') {
+            // Reduced hitbox 10x10 centered (2px grace on 14x14 orb)
+            const w = Math.min(entity.width, 10);
+            const h = Math.min(entity.height, 10);
+            return {
+                x: entity.pos.x + (entity.width - w) / 2,
+                y: entity.pos.y + (entity.height - h) / 2,
+                width: w,
+                height: h
+            };
+        }
+        if (['PLAYER_MISSILE', 'UFO_BEAM'].includes(entity.variant)) {
+            reductionX = 0.0;
+            reductionY = 0.0;
         } else {
-             // Standard bullets: 2px grace on edges
-             return {
-                 x: entity.pos.x + 2,
-                 y: entity.pos.y + 2,
-                 width: Math.max(1, entity.width - 4),
-                 height: Math.max(1, entity.height - 4)
-             };
+            return {
+                x: entity.pos.x + 2,
+                y: entity.pos.y + 2,
+                width: Math.max(1, entity.width - 4),
+                height: Math.max(1, entity.height - 4)
+            };
         }
     }
     // 4. POWERUPS & OTHERS (Default AABB)

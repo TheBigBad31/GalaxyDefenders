@@ -1,58 +1,61 @@
 
 import { Alien, AlienType, MovementType } from '../../types';
-import { CANVAS_WIDTH, ALIEN_SIZE, ELITE_SIZE } from '../../constants';
+import { CANVAS_WIDTH, ALIEN_SIZE } from '../../constants';
 import { createAlien } from './utils';
 
+export interface StrikeWingOptions {
+    innerWingType?: AlienType;
+    outerWingType?: AlienType;
+    wave?: number;
+}
+
 // 1. STRIKE WING: V-Formation with a Leader and Wingmen
-export const spawnStrikeWing = (level: number, squadIndex: number, forcedLeaderType?: AlienType): Alien[] => {
+export const spawnStrikeWing = (
+    level: number,
+    squadIndex: number,
+    forcedLeaderType?: AlienType,
+    opts: StrikeWingOptions = {}
+): Alien[] => {
     const squad: Alien[] = [];
     const squadId = `strike-${Date.now()}-${squadIndex}`;
     const startY = -150 - (squadIndex * 150);
     const centerX = Math.random() * (CANVAS_WIDTH - 200) + 100;
+    const wave = opts.wave ?? 1;
 
-    // Leader Selection
     let leaderType = forcedLeaderType;
     if (!leaderType) {
         leaderType = level >= 4 ? AlienType.ELITE : (level >= 2 ? AlienType.ASSAULT : AlienType.FIGHTER);
     }
-    
-    // Inner Wingman Selection
-    const innerWingmanType = level >= 3 ? AlienType.FIGHTER : AlienType.SCOUT;
 
-    // Spawn Leader
-    const leader = createAlien(leaderType, centerX - ALIEN_SIZE.width/2, startY, squadId, level, {
+    const innerWingType = opts.innerWingType ?? (level >= 2 ? AlienType.INTERCEPTOR : AlienType.FIGHTER);
+    const outerWingType = opts.outerWingType ?? (level >= 2 ? AlienType.INTERCEPTOR : AlienType.FIGHTER);
+
+    const leader = createAlien(leaderType, centerX - ALIEN_SIZE.width / 2, startY, squadId, level, {
         movementType: MovementType.SWOOP,
         timeOffset: 0
-    });
-    // Adjust Leader X centering based on its actual width
-    leader.pos.x = centerX - leader.width/2;
+    }, wave);
+    leader.pos.x = centerX - leader.width / 2;
     leader.startX = centerX;
     squad.push(leader);
 
-    // Spawn Wingmen (V Shape)
-    const wingCount = 2; // Pairs
+    const wingCount = 2;
     for (let i = 1; i <= wingCount; i++) {
-        const xOffset = i * 50;
+        const xOffset = i * 52;
         const yOffset = -i * 40;
         const timeLag = i * 15;
+        const type = i === 1 ? innerWingType : outerWingType;
 
-        // Determine Type: Outer pair (i=2) are SNIPERS for cover fire
-        let type = innerWingmanType;
-        if (i === 2) type = AlienType.SNIPER;
-
-        // Left Wingman
         squad.push(createAlien(type, centerX - xOffset, startY + yOffset, squadId, level, {
             movementType: MovementType.SWOOP,
-            startX: centerX - xOffset, // They maintain relative X
+            startX: centerX - xOffset,
             timeOffset: timeLag
-        }));
+        }, wave));
 
-        // Right Wingman
         squad.push(createAlien(type, centerX + xOffset, startY + yOffset, squadId, level, {
             movementType: MovementType.SWOOP,
             startX: centerX + xOffset,
             timeOffset: timeLag
-        }));
+        }, wave));
     }
 
     return squad;

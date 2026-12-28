@@ -1,41 +1,48 @@
 import { Alien, AlienType, MovementType } from '../../types';
-import { CANVAS_WIDTH, ALIEN_SIZE } from '../../constants';
+import { CANVAS_WIDTH } from '../../constants';
 import { createAlien } from './utils';
 
+export interface PincerOptions {
+    pool?: AlienType[];
+    perSide?: number;
+    wave?: number;
+}
+
 // 5. PINCER: Enemies spawn at corners and swoop inward to cross in the center
-export const spawnPincer = (level: number, squadIndex: number): Alien[] => {
+export const spawnPincer = (level: number, squadIndex: number, opts: PincerOptions = {}): Alien[] => {
     const squad: Alien[] = [];
     const squadId = `pincer-${Date.now()}-${squadIndex}`;
     const startY = -100 - (squadIndex * 150);
-    
-    // Fast agile units preferred
-    let unitType = AlienType.FIGHTER;
-    if (level >= 3) unitType = AlienType.SCOUT;
-    if (level >= 6) unitType = AlienType.JELLYFISH;
+    const wave = opts.wave ?? 1;
 
-    const count = 4 + Math.floor(level / 3); // Per side
-    const maxCount = 4;
-    const actualCount = Math.min(count, maxCount);
+    const pool = opts.pool && opts.pool.length > 0
+        ? opts.pool
+        : level <= 1
+            ? [AlienType.FIGHTER]
+            : level === 2
+                ? [AlienType.FIGHTER, AlienType.INTERCEPTOR]
+                : [AlienType.INTERCEPTOR, AlienType.JELLYFISH];
 
-    for (let i = 0; i < actualCount; i++) {
+    const perSide = opts.perSide ?? 3;
+
+    for (let i = 0; i < perSide; i++) {
+        const unitType = pool[i % pool.length];
         const timeOffset = i * 20;
         const yOffset = i * 40;
 
-        // Left Wing (Swoops Right)
         squad.push(createAlien(unitType, 20 + (i * 20), startY - yOffset, squadId, level, {
             movementType: MovementType.SWOOP,
-            startX: 50, // Bias start for swoop calc
+            startX: 50,
             timeOffset: timeOffset,
-            vx: 1.5 // Bias direction
-        }));
+            vx: 1.5
+        }, wave));
 
-        // Right Wing (Swoops Left)
         squad.push(createAlien(unitType, CANVAS_WIDTH - 60 - (i * 20), startY - yOffset, squadId, level, {
             movementType: MovementType.SWOOP,
             startX: CANVAS_WIDTH - 50,
             timeOffset: timeOffset,
-            vx: -1.5 // Bias direction
-        }));
+            vx: -1.5
+        }, wave));
     }
 
     return squad;

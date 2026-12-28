@@ -2,19 +2,27 @@ import { AlienEntity } from './entity';
 import { nextEntityId } from '../../utils/id';
 import { AlienUpdateContext } from './types';
 import { Alien, AlienType } from '../../types';
-import { COLORS, ALIEN_CONFIGS } from '../../constants';
+import {
+    COLORS,
+    getEnemyBulletSpeedMultiplier,
+    getEnemyFireCooldownMultiplier
+} from '../../constants';
 import { checkBossPhaseTransition } from './bossPhase';
 import { isModuleActive } from './bossModules';
+
+const TELEGRAPH_FRAMES = 36;
 
 export class ArtilleryAlien extends AlienEntity {
     update(ctx: AlienUpdateContext): void {
         const alien: Alien = this;
-        const { player, bullets, gameTime, createExplosion, playSound } = ctx;
+        const { player, bullets, gameTime, createExplosion, playSound, currentLevel } = ctx;
         const isSupreme = alien.type === AlienType.SUPREME_ARTILLERY;
         if (isSupreme) {
-            checkBossPhaseTransition(alien, createExplosion, playSound);
+            checkBossPhaseTransition(alien, createExplosion, playSound, currentLevel);
         }
         const phase = isSupreme ? (alien.bossPhase ?? 1) : 1;
+        const cdMult = getEnemyFireCooldownMultiplier(currentLevel);
+        const bulletMult = getEnemyBulletSpeedMultiplier(currentLevel);
 
         // Movement: Hover & Sine scaled by phase (1.0x / 1.25x / 1.45x)
         const speedMult = phase === 3 ? 1.45 : phase === 2 ? 1.25 : 1.0;
@@ -23,7 +31,18 @@ export class ArtilleryAlien extends AlienEntity {
         alien.pos.x = alien.startX + Math.sin(gameTime * (isSupreme ? 0.003 : 0.005) * speedMult) * 150;
         alien.vx = alien.pos.x - prevX;
 
-        const config = ALIEN_CONFIGS[alien.type];
+        if (alien.pos.y < 10) return;
+
+        // Telegraph countdown before firing heavy salvo
+        if ((alien.telegraphTimer || 0) > 0) {
+            alien.telegraphTimer = (alien.telegraphTimer || 0) - 1;
+            if (alien.telegraphTimer <= 0) {
+                alien.burstRemaining = isSupreme ? 3 : 1;
+                alien.burstTimer = 0;
+            }
+            return;
+        }
+
         const leftCannonActive = isModuleActive(alien, 'cannon-l');
         const rightCannonActive = isModuleActive(alien, 'cannon-r');
 
@@ -36,9 +55,9 @@ export class ArtilleryAlien extends AlienEntity {
                 const dx = pCx - (alien.pos.x + alien.width / 2);
                 const dy = pCy - (alien.pos.y + alien.height);
                 const angle = Math.atan2(dy, dx);
-                const speed = config.bulletSpeed || 3.5;
 
                 if (isSupreme) {
+                    const speed = 2.5 * bulletMult;
                     const fanCount = 24;
                     const halfFan = fanCount / 2;
                     const fanSpread = Math.PI / 1.5;
@@ -60,6 +79,7 @@ export class ArtilleryAlien extends AlienEntity {
                                 isEnemy: true,
                                 bulletType: 'DESTRUCTIBLE',
                                 variant: 'ENEMY_DESTRUCTIBLE',
+                                damage: 15
                             });
                         }
                     };
@@ -74,7 +94,7 @@ export class ArtilleryAlien extends AlienEntity {
                     }
 
                     alien.burstRemaining = (alien.burstRemaining || 0) - 1;
-                    alien.burstTimer = phase === 3 ? 55 : phase === 2 ? 65 : 90;
+                    alien.burstTimer = phase === 3 ? 55 : phase === 2 ? 72 : 90;
 
                     // Phase 2+: Cross-fire side shots coupled to cannons
                     if (phase >= 2) {
@@ -84,13 +104,14 @@ export class ArtilleryAlien extends AlienEntity {
                                 pos: { x: alien.pos.x + 10, y: alien.pos.y + alien.height / 2 },
                                 width: 10,
                                 height: 10,
-                                color: '#f43f5e',
+                                color: COLORS.enemyBulletFast,
                                 active: true,
-                                velocity: 3.5,
+                                velocity: 3.5 * bulletMult,
                                 vx: -2.5,
                                 isEnemy: true,
                                 bulletType: 'FAST',
                                 variant: 'ENEMY_FAST',
+                                damage: 12
                             });
                         }
                         if (rightCannonActive) {
@@ -99,49 +120,58 @@ export class ArtilleryAlien extends AlienEntity {
                                 pos: { x: alien.pos.x + alien.width - 10, y: alien.pos.y + alien.height / 2 },
                                 width: 10,
                                 height: 10,
-                                color: '#f43f5e',
+                                color: COLORS.enemyBulletFast,
                                 active: true,
-                                velocity: 3.5,
+                                velocity: 3.5 * bulletMult,
                                 vx: 2.5,
                                 isEnemy: true,
                                 bulletType: 'FAST',
                                 variant: 'ENEMY_FAST',
+                                damage: 12
                             });
                         }
                     }
                 } else {
-                    // NORMAL ARTILLERY: Dual Destructible Stream coupled to cannon-l & cannon-r
-                    const streams = [
-                        { active: leftCannonActive, a: angle - 0.15, offset: -20 },
-                        { active: rightCannonActive, a: angle + 0.15, offset: 20 },
-                    ];
-                    for (let i = 0; i < streams.length; i++) {
-                        const s = streams[i];
-                        if (!s.active) continue;
+                    // Post-L2 ARTILLERY: 5 destructible bullets in a 60° (PI/3) fan, coupled to cannon-l & cannon-r
+                    const speed = 2.4 * bulletMult;
+                    const fanCount = 5;
+                    const fanSpread = Math.PI / 3;
+                    const startAngle = angle - fanSpread / 2;
+                    const step = fanSpread / (fanCount - 1);
+
+                    for (let i = 0; i < fanCount; i++) {
+                        if (i < 2 && !leftCannonActive) continue;
+                        if (i > 2 && !rightCannonActive) continue;
+                        if (i === 2 && !leftCannonActive && !rightCannonActive) continue;
+                        const a = startAngle + step * i;
                         bullets.push({
                             id: nextEntityId(),
-                            pos: { x: alien.pos.x + alien.width / 2 + s.offset - 6, y: alien.pos.y + alien.height },
+                            pos: { x: alien.pos.x + alien.width / 2 - 6, y: alien.pos.y + alien.height },
                             width: 12,
                             height: 12,
                             color: COLORS.enemyBulletDestructible,
                             active: true,
-                            velocity: Math.sin(s.a) * speed,
-                            vx: Math.cos(s.a) * speed,
+                            velocity: Math.sin(a) * speed,
+                            vx: Math.cos(a) * speed,
                             isEnemy: true,
                             bulletType: 'DESTRUCTIBLE',
                             variant: 'ENEMY_DESTRUCTIBLE',
+                            damage: 15
                         });
                     }
-                    alien.burstRemaining = (alien.burstRemaining || 0) - 1;
-                    alien.burstTimer = 12;
+                    alien.burstRemaining = 0;
+                    alien.burstTimer = 0;
                 }
+                playSound('SHOOT');
             }
         } else {
             alien.burstTimer = (alien.burstTimer || 0) - 1;
-            const cooldown = isSupreme ? (phase === 3 ? 240 : phase === 2 ? 300 : 360) : 240;
+            const cooldown = isSupreme
+                ? (phase === 3 ? 240 : phase === 2 ? 300 : 360)
+                : Math.round(210 * cdMult);
             if (alien.burstTimer <= -cooldown) {
-                alien.burstRemaining = isSupreme ? 3 : 8;
-                alien.burstTimer = 0;
+                alien.telegraphTimer = TELEGRAPH_FRAMES;
+                alien.telegraphColor = '#f97316';
             }
         }
 
@@ -162,16 +192,17 @@ export class ArtilleryAlien extends AlienEntity {
                     pos: { x: cx - 5, y: cy },
                     width: 10,
                     height: 20,
-                    color: '#fcd34d',
+                    color: COLORS.enemyBulletHeavy,
                     active: true,
-                    velocity: Math.sin(a) * 4.0,
-                    vx: Math.cos(a) * 4.0,
+                    velocity: Math.sin(a) * 3.8 * bulletMult,
+                    vx: Math.cos(a) * 3.8 * bulletMult,
                     isEnemy: true,
                     bulletType: 'HEAVY',
                     variant: 'ENEMY_HEAVY',
+                    damage: 18
                 });
             }
-            createExplosion(cx, cy, '#fcd34d', 'SMALL');
+            createExplosion(cx, cy, COLORS.enemyBulletHeavy, 'SMALL');
         }
 
         // Phase 3: Aimed 5x BOSS cone (readable #FFFFFF core) every 110f
@@ -180,7 +211,7 @@ export class ArtilleryAlien extends AlienEntity {
                 player.pos.y + player.height / 2 - cy,
                 player.pos.x + player.width / 2 - cx
             );
-            const coneSpeed = 3.1;
+            const coneSpeed = 3.1 * bulletMult;
             for (let i = -2; i <= 2; i++) {
                 const a = baseAngle + i * 0.16;
                 bullets.push({
@@ -195,6 +226,7 @@ export class ArtilleryAlien extends AlienEntity {
                     isEnemy: true,
                     bulletType: 'HEAVY',
                     variant: 'BOSS',
+                    damage: 22
                 });
             }
             playSound('SHOOT');

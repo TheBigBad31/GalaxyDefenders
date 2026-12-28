@@ -25,15 +25,20 @@ export abstract class AlienEntity implements Alien {
     spawnTimer?: number;
     squadId?: string;
     vx?: number;
-    phase?: 'PROTECT' | 'TRACKING' | 'LOCKED' | 'CHARGE';
+    phase?: 'PROTECT' | 'TRACKING' | 'TELEGRAPH' | 'LOCKED' | 'CHARGE';
     parentAlienId?: string;
     protectTimer?: number;
     lockedVector?: { x: number; y: number };
+    lockedAngle?: number;
     hasFired?: boolean;
     returnTimer?: number;
     spiralAngle?: number;
     gatlingTimer?: number;
     isGatlingFiring?: boolean;
+    fireCooldown?: number;
+    telegraphTimer?: number;
+    telegraphColor?: string;
+    guaranteedDropCategory?: 'PRIMARY' | 'SECONDARY' | 'SUPPORT';
     sniperPhase?: 'AIMING' | 'LOCKED' | 'COOLDOWN';
     aimAngle?: number;
     sniperTimer?: number;
@@ -70,6 +75,7 @@ export abstract class AlienEntity implements Alien {
         this.parentAlienId = props.parentAlienId;
         this.protectTimer = props.protectTimer;
         this.lockedVector = props.lockedVector;
+        this.lockedAngle = props.lockedAngle;
         this.hasFired = props.hasFired;
         this.returnTimer = props.returnTimer;
         
@@ -77,6 +83,10 @@ export abstract class AlienEntity implements Alien {
         if (props.spiralAngle !== undefined) this.spiralAngle = props.spiralAngle;
         if (props.gatlingTimer !== undefined) this.gatlingTimer = props.gatlingTimer;
         if (props.isGatlingFiring !== undefined) this.isGatlingFiring = props.isGatlingFiring;
+        if (props.fireCooldown !== undefined) this.fireCooldown = props.fireCooldown;
+        if (props.telegraphTimer !== undefined) this.telegraphTimer = props.telegraphTimer;
+        if (props.telegraphColor !== undefined) this.telegraphColor = props.telegraphColor;
+        if (props.guaranteedDropCategory !== undefined) this.guaranteedDropCategory = props.guaranteedDropCategory;
         if (props.sniperPhase) this.sniperPhase = props.sniperPhase;
         if (props.ufoState) this.ufoState = props.ufoState;
         if (props.bossPhase !== undefined) this.bossPhase = props.bossPhase;

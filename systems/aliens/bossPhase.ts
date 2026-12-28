@@ -23,7 +23,8 @@ export function checkBossPhaseTransition(
         color: string,
         intensity: 'SMALL' | 'MEDIUM' | 'LARGE' | 'MASSIVE'
     ) => void,
-    playSound?: (type: SoundType) => void
+    playSound?: (type: SoundType) => void,
+    _currentLevel = 1
 ): BossPhase | null {
     const currentPhase: BossPhase = alien.bossPhase ?? 1;
     const targetPhase = getBossPhase(alien);

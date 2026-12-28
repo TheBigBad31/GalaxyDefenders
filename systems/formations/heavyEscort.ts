@@ -3,55 +3,70 @@ import { Alien, AlienType, MovementType } from '../../types';
 import { CANVAS_WIDTH } from '../../constants';
 import { createAlien } from './utils';
 
-// 2. HEAVY ESCORT: A tanky unit protected by orbiting or close guards
-export const spawnHeavyEscort = (level: number, squadIndex: number): Alien[] => {
+export interface HeavyEscortOptions {
+    forcedHeavyType?: AlienType;
+    guards?: AlienType[];
+    wave?: number;
+}
+
+// 2. HEAVY ESCORT: A tanky mini-boss or elite unit protected by escort guards
+export const spawnHeavyEscort = (level: number, squadIndex: number, opts: HeavyEscortOptions = {}): Alien[] => {
     const squad: Alien[] = [];
     const squadId = `escort-${Date.now()}-${squadIndex}`;
     const startY = -200 - (squadIndex * 200);
     const centerX = Math.random() * (CANVAS_WIDTH - 300) + 150;
+    const wave = opts.wave ?? 1;
 
-    // Heavy Unit Selection
-    let heavyType = AlienType.MOTHERSHIP;
-
-    // Rule: No Mothership in Phase 1 (Level 1) until Supreme Mothership is defeated (Level 2+)
-    if (level === 1) {
+    // Post-boss unlock progression:
+    // L1: ELITE only | L2: MOTHERSHIP | L3: ARTILLERY / MOTHERSHIP | L4+: MINI_DREADNOUGHT / ARTILLERY / MOTHERSHIP
+    let heavyType: AlienType;
+    if (opts.forcedHeavyType) {
+        heavyType = opts.forcedHeavyType;
+    } else if (level <= 1) {
         heavyType = AlienType.ELITE;
+    } else if (level === 2) {
+        heavyType = AlienType.MOTHERSHIP;
+    } else if (level === 3) {
+        heavyType = Math.random() < 0.6 ? AlienType.ARTILLERY : AlienType.MOTHERSHIP;
     } else {
-        if (level >= 5 && Math.random() > 0.5) heavyType = AlienType.ARTILLERY;
-        else if (level >= 3 && Math.random() > 0.7) heavyType = AlienType.GUNNER;
+        const roll = Math.random();
+        if (roll < 0.45) heavyType = AlienType.MINI_DREADNOUGHT;
+        else if (roll < 0.75) heavyType = AlienType.ARTILLERY;
+        else heavyType = AlienType.MOTHERSHIP;
     }
 
     const heavy = createAlien(heavyType, centerX, startY, squadId, level, {
         movementType: heavyType === AlienType.GUNNER ? MovementType.TRACKING : MovementType.HOVER,
-        spawnTimer: 120, // Init special timers
+        spawnTimer: 120,
         burstRemaining: 0,
-        burstTimer: 60
-    });
-    heavy.pos.x = centerX - heavy.width/2; // Center properly
+        burstTimer: 60,
+        gatlingTimer: 120,
+        isGatlingFiring: false,
+        spiralAngle: 0
+    }, wave);
+    heavy.pos.x = centerX - heavy.width / 2;
     heavy.startX = centerX;
     squad.push(heavy);
 
-    // Escort Guards
-    // Level 1: 2 Fighters
-    // Level 2+: 2 Snipers added
-    const guardCount = level >= 2 ? 4 : 2;
-    
-    for (let i = 0; i < guardCount; i++) {
-        // Guards act as individual units but spawn near the heavy
+    const guardList: AlienType[] = opts.guards ?? (
+        level <= 1
+            ? [AlienType.REFLECTOR, AlienType.REFLECTOR]
+            : level === 2
+                ? [AlienType.FIGHTER, AlienType.FIGHTER]
+                : [AlienType.REFLECTOR, AlienType.REFLECTOR]
+    );
+
+    for (let i = 0; i < guardList.length; i++) {
         const xDir = i % 2 === 0 ? -1 : 1;
-        const xOffset = (heavy.width/2 + 40 + (Math.floor(i/2) * 40)) * xDir;
+        const xOffset = (heavy.width / 2 + 44 + Math.floor(i / 2) * 44) * xDir;
         const yOffset = 20;
+        const gType = guardList[i];
 
-        // Outer guards are Snipers (if count > 2 and i >= 2)
-        let type = AlienType.FIGHTER;
-        if (level >= 4 && i < 2) type = AlienType.REFLECTOR; // Upgrade inner guards later
-        if (i >= 2) type = AlienType.SNIPER;
-
-        squad.push(createAlien(type, centerX + xOffset, startY + yOffset, squadId, level, {
-            movementType: MovementType.SINE, // They weave around (Snipers will ignore this and patrol top)
+        squad.push(createAlien(gType, centerX + xOffset, startY + yOffset, squadId, level, {
+            movementType: MovementType.SINE,
             startX: centerX + xOffset,
             timeOffset: i * 20
-        }));
+        }, wave));
     }
 
     return squad;
