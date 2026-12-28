@@ -14,7 +14,9 @@ const handleEnemyBullet = (bullet: any, ctx: CollisionContext) => {
             const pb = bullets[i];
             if (!pb.active || pb.isEnemy) continue;
             const dx = bx - (pb.pos.x + pb.width / 2);
+            if (dx > 20 || dx < -20) continue;
             const dy = by - (pb.pos.y + pb.height / 2);
+            if (dy > 20 || dy < -20) continue;
             if (dx * dx + dy * dy < 400) {
                 bullet.active = false;
                 pb.active = false;
@@ -113,12 +115,14 @@ const handlePlayerBullet = (bullet: any, ctx: CollisionContext) => {
 };
 
 export const handleBulletCollisions = (ctx: CollisionContext) => {
-    ctx.bullets.forEach(bullet => {
-        if (!bullet.active) return;
+    const bullets = ctx.bullets;
+    for (let i = 0; i < bullets.length; i++) {
+        const bullet = bullets[i];
+        if (!bullet.active) continue;
         if (bullet.isEnemy) {
             handleEnemyBullet(bullet, ctx);
         } else {
             handlePlayerBullet(bullet, ctx);
         }
-    });
+    }
 };

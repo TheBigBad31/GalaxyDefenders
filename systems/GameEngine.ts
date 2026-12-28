@@ -65,6 +65,10 @@ export class GameEngine {
     private grid: SpatialGrid;
     private bossActive: boolean = false;
     private lastBossHp: number = -1;
+    private bossRef: Alien | null = null;
+    private ufoRef: Alien | null = null;
+    private particleSeq: number = 0;
+    private collisionCtx: any;
     
     // Wave Management
     private wave: number = 0;
@@ -86,7 +90,7 @@ export class GameEngine {
 
     constructor(canvas: HTMLCanvasElement, callbacks: GameCallbacks) {
         this.canvas = canvas;
-        const context = canvas.getContext('2d');
+        const context = canvas.getContext('2d', { alpha: false });
         if (!context) throw new Error("Could not get 2D context");
         this.ctx = context;
         this.callbacks = callbacks;
@@ -96,6 +100,38 @@ export class GameEngine {
 
         // Initial Dummy Player
         this.player = this.createDefaultPlayer();
+
+        // Reusable collision context (zero per-frame object / closure allocation)
+        const scoreRef = { current: this.score };
+        const bossActiveRef = { current: this.bossActive };
+        const canvasRef = { current: this.canvas };
+        this.collisionCtx = {
+            player: this.player,
+            aliens: this.aliens,
+            bullets: this.bullets,
+            blastZones: this.blastZones,
+            particles: this.particles,
+            powerUps: this.powerUps,
+            grid: this.grid,
+            gameTime: 0,
+            scoreRef,
+            setScore: (s: number) => { this.score = s; this.callbacks.setScore(s); },
+            setHp: (hp: number) => { this.player.hp = hp; this.callbacks.setHp(hp); },
+            createExplosion: this.createExplosion.bind(this),
+            playSound,
+            triggerMissileBlast: this.triggerMissileBlast.bind(this),
+            handleGameOver: this.handleGameOver.bind(this),
+            handleAlienHit: this.handleAlienHit.bind(this),
+            onDeflect: () => {
+                this.combo = incrementCombo(this.combo, 2);
+                this.callbacks.setCombo?.(this.combo);
+            },
+            handlePlayerHit: this.handlePlayerHit.bind(this),
+            onCollectPowerUp: this.callbacks.onCollectPowerUp,
+            updateStats: this.updatePlayerStatsUI.bind(this),
+            bossActiveRef,
+            canvasRef
+        };
 
         // Initialize Input Listeners
         window.addEventListener('keydown', this.handleKeyDown);
@@ -324,7 +360,6 @@ export class GameEngine {
     }
 
     private draw() {
-        const ufo = this.aliens.find(a => a.type === AlienType.UFO) || null;
         drawGame(this.ctx, {
             player: this.player,
             aliens: this.aliens,
@@ -334,7 +369,7 @@ export class GameEngine {
             blastZones: this.blastZones,
             stars: this.stars,
             nebulas: this.nebulas,
-            ufo: ufo,
+            ufo: this.ufoRef,
             bossActive: this.bossActive,
             gameTime: this.gameTime,
             level: this.level,
@@ -345,10 +380,19 @@ export class GameEngine {
     // --- UPDATE SUB-SYSTEMS ---
 
     private updateBossStatus() {
-        const boss = this.aliens.find(a => 
-            a.active && 
-            (a.type === AlienType.BOSS || a.type === AlienType.SUPREME_MOTHERSHIP || a.type === AlienType.SUPREME_ARTILLERY)
-        );
+        let boss: Alien | null = null;
+        let ufo: Alien | null = null;
+        const aliens = this.aliens;
+        for (let i = 0; i < aliens.length; i++) {
+            const a = aliens[i];
+            if (!a.active) continue;
+            if (a.type === AlienType.UFO) ufo = a;
+            else if (a.type === AlienType.BOSS || a.type === AlienType.SUPREME_MOTHERSHIP || a.type === AlienType.SUPREME_ARTILLERY) {
+                boss = a;
+            }
+        }
+        this.bossRef = boss;
+        this.ufoRef = ufo;
 
         if (boss) {
             if (this.lastBossHp !== boss.hp) {
@@ -447,17 +491,21 @@ export class GameEngine {
     }
 
     private updateBackground() {
-        this.stars.forEach(star => {
+        const stars = this.stars;
+        for (let i = 0; i < stars.length; i++) {
+            const star = stars[i];
             star.y += star.speed;
             if (star.y > CANVAS_HEIGHT) { star.y = 0; star.x = Math.random() * CANVAS_WIDTH; }
-        });
-        this.nebulas.forEach(neb => {
+        }
+        const nebulas = this.nebulas;
+        for (let i = 0; i < nebulas.length; i++) {
+            const neb = nebulas[i];
             neb.y += neb.speed;
             if (neb.y > CANVAS_HEIGHT + neb.size) { neb.y = -neb.size; neb.x = Math.random() * CANVAS_WIDTH; }
-        });
+        }
         if (this.gameTime % 3 === 0 && this.player.active) {
             this.particles.push({
-                id: 'trail-' + Math.random(), pos: { x: this.player.pos.x + this.player.width / 2 - 2, y: this.player.pos.y + this.player.height },
+                id: `p${this.particleSeq++}`, pos: { x: this.player.pos.x + this.player.width / 2 - 2, y: this.player.pos.y + this.player.height },
                 velocity: { x: (Math.random() - 0.5), y: Math.random() * 2 + 2 }, life: 0.8, color: PALETTES.PLAYER['4'], size: Math.random() * 3 + 2
             });
         }
@@ -719,35 +767,26 @@ export class GameEngine {
         this.grid.clear();
         
         // 2. Populate Grid with Aliens (Optimization: Only active ones)
-        for (const alien of this.aliens) {
+        const aliens = this.aliens;
+        for (let i = 0; i < aliens.length; i++) {
+            const alien = aliens[i];
             if (alien.active && (!alien.returnTimer || alien.returnTimer <= 0)) {
                 this.grid.insert(alien);
             }
         }
 
-        handleCollisions({
-            player: this.player, aliens: this.aliens, bullets: this.bullets,
-            blastZones: this.blastZones, particles: this.particles, powerUps: this.powerUps,
-            grid: this.grid, // Pass the populated grid
-            gameTime: this.gameTime, 
-            scoreRef: { current: this.score },
-            setScore: (s) => { this.score = s; this.callbacks.setScore(s); },
-            setHp: (hp) => { this.player.hp = hp; this.callbacks.setHp(hp); },
-            createExplosion: this.createExplosion.bind(this),
-            playSound,
-            triggerMissileBlast: this.triggerMissileBlast.bind(this),
-            handleGameOver: this.handleGameOver.bind(this),
-            handleAlienHit: this.handleAlienHit.bind(this),
-            onDeflect: () => {
-                this.combo = incrementCombo(this.combo, 2);
-                this.callbacks.setCombo?.(this.combo);
-            },
-            handlePlayerHit: this.handlePlayerHit.bind(this),
-            onCollectPowerUp: this.callbacks.onCollectPowerUp,
-            updateStats: this.updatePlayerStatsUI.bind(this),
-            bossActiveRef: { current: this.bossActive },
-            canvasRef: { current: this.canvas }
-        });
+        // 3. Reuse mutable collisionCtx (zero per-frame object / closure allocations)
+        const c = this.collisionCtx;
+        c.player = this.player;
+        c.aliens = this.aliens;
+        c.bullets = this.bullets;
+        c.blastZones = this.blastZones;
+        c.particles = this.particles;
+        c.powerUps = this.powerUps;
+        c.gameTime = this.gameTime;
+        c.scoreRef.current = this.score;
+        c.bossActiveRef.current = this.bossActive;
+        handleCollisions(c);
     }
 
     private createExplosion(x: number, y: number, color: string, intensity: 'SMALL' | 'MEDIUM' | 'LARGE' | 'MASSIVE' = 'MEDIUM') {
@@ -760,7 +799,7 @@ export class GameEngine {
     
         if (intensity !== 'SMALL') {
            this.particles.push({
-               id: 'flash-' + Math.random(), pos: { x, y }, velocity: { x: 0, y: 0 }, life: 1.0,
+               id: `p${this.particleSeq++}`, pos: { x, y }, velocity: { x: 0, y: 0 }, life: 1.0,
                color: '#ffffff', size: intensity === 'MASSIVE' ? 60 : 30, type: 'FLASH', decay: 0.15
            });
         }
@@ -769,7 +808,7 @@ export class GameEngine {
           const speed = (Math.random() * 2 + 1) * (intensity === 'MASSIVE' ? 3 : 1.5);
           const angle = Math.random() * Math.PI * 2;
           this.particles.push({
-            id: nextEntityId(), pos: { x, y },
+            id: `p${this.particleSeq++}`, pos: { x, y },
             velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
             life: 1.0, color: Math.random() > 0.5 ? color : '#ffffff', size: Math.random() * sizeBase + 1,
             type: 'SPARK', decay: Math.random() * 0.05 + 0.02
@@ -780,7 +819,7 @@ export class GameEngine {
            const speed = Math.random() * 1;
            const angle = Math.random() * Math.PI * 2;
            this.particles.push({
-              id: 'smoke-' + Math.random(), pos: { x, y },
+              id: `p${this.particleSeq++}`, pos: { x, y },
               velocity: { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed },
               life: 1.0, color: color, size: Math.random() * sizeBase * 2 + 4, type: 'SMOKE', decay: Math.random() * 0.03 + 0.01
            });

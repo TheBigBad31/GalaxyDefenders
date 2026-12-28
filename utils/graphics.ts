@@ -6,7 +6,72 @@ import { generateHDPhase3Sprites } from './hdVectorSprites';
 export const HD_SHIPS: Record<string, HTMLImageElement> = {};
 export const HD_ENEMIES: Record<string, HTMLImageElement> = {};
 export const TRANSPARENT_CACHE: Record<string, HTMLCanvasElement> = {};
+export const SCALED_SPRITE_CACHE: Record<string, HTMLCanvasElement> = {};
+export const FLASH_SPRITE_CACHE: Record<string, HTMLCanvasElement> = {};
 const GLOW_SPRITE_CACHE: Record<string, HTMLCanvasElement> = {};
+
+/** Pre-warm glow sprites for common colors to avoid runtime gradient creation spikes. */
+export const prewarmGlowSprites = (colors: string[]): void => {
+    for (let i = 0; i < colors.length; i++) {
+        getGlowSprite(colors[i]);
+    }
+};
+
+/** Pre-scale a sprite image/canvas to exact render dimensions and cache it. */
+export const getScaledSprite = (
+    key: string,
+    source: HTMLCanvasElement | HTMLImageElement,
+    targetW: number,
+    targetH: number
+): HTMLCanvasElement | HTMLImageElement => {
+    const w = Math.max(1, Math.round(targetW));
+    const h = Math.max(1, Math.round(targetH));
+    const cacheKey = `${key}_${w}x${h}`;
+    if (SCALED_SPRITE_CACHE[cacheKey]) return SCALED_SPRITE_CACHE[cacheKey];
+    if (typeof document === 'undefined') return source;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return source;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, w, h);
+    SCALED_SPRITE_CACHE[cacheKey] = canvas;
+    return canvas;
+};
+
+/** Pre-generate and cache a white hit-flash silhouette for a sprite (single drawImage on impact). */
+export const getFlashSprite = (
+    key: string,
+    source: HTMLCanvasElement | HTMLImageElement,
+    targetW: number,
+    targetH: number
+): HTMLCanvasElement | null => {
+    const w = Math.max(1, Math.round(targetW));
+    const h = Math.max(1, Math.round(targetH));
+    const cacheKey = `${key}_FLASH_${w}x${h}`;
+    if (FLASH_SPRITE_CACHE[cacheKey]) return FLASH_SPRITE_CACHE[cacheKey];
+    if (typeof document === 'undefined') return null;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    FLASH_SPRITE_CACHE[cacheKey] = canvas;
+    return canvas;
+};
 
 /** Convert a hex (#rrggbb or #rgb) or rgb() color string to rgba(r, g, b, alpha). */
 export const colorToRgba = (color: string, alpha: number): string => {
@@ -72,16 +137,20 @@ export const getTransparentImageCanvas = (
     if (!ctx) return null;
 
     ctx.drawImage(img, 0, 0, w, h);
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const data = imgData.data;
 
-    // Fast path: native 32-bit RGBA PNGs (Phases 1-2) already have transparent corners — skip white BFS filter
-    const corners = [0, w - 1, (h - 1) * w, (h - 1) * w + (w - 1)];
-    const hasNativeAlpha = corners.every(idx => data[idx * 4 + 3] === 0);
+    // Fast path: sample only the 4 corner pixels to avoid full getImageData on native 32-bit RGBA PNGs
+    const hasNativeAlpha =
+        ctx.getImageData(0, 0, 1, 1).data[3] === 0 &&
+        ctx.getImageData(w - 1, 0, 1, 1).data[3] === 0 &&
+        ctx.getImageData(0, h - 1, 1, 1).data[3] === 0 &&
+        ctx.getImageData(w - 1, h - 1, 1, 1).data[3] === 0;
     if (hasNativeAlpha) {
         TRANSPARENT_CACHE[key] = canvas;
         return canvas;
     }
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
 
     const total = w * h;
     const visited = new Uint8Array(total);

@@ -18,7 +18,7 @@ import {
     COLORS, 
     PALETTES
 } from '../constants';
-import { HD_SHIPS, HD_ENEMIES, getTransparentImageCanvas, colorToRgba, getGlowSprite } from '../utils/graphics';
+import { HD_SHIPS, HD_ENEMIES, getTransparentImageCanvas, getScaledSprite, getFlashSprite, colorToRgba, getGlowSprite } from '../utils/graphics';
 
 const SHIP_THRUSTER_COLORS: Record<ShipId, string> = {
     MATTEWS: '#38bdf8',
@@ -274,24 +274,33 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
     }
     ctx.restore();
 
-    // Layer 3: Multi-depth Starfield with Speed Streaks for fast foreground stars
+    // Layer 3: Multi-depth Starfield (batched: small stars first, then glowing foreground streaks in one lighter pass)
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
+        if (star.size > 2) continue;
         const pulse = Math.sin(gameTime * 0.05 + star.x) * 0.3 + 0.7;
         ctx.globalAlpha = star.alpha * pulse;
-
-        if (star.size > 2) {
-            const glowColor = star.speed > 2 ? '#22d3ee' : '#e879f9';
-            drawGlow(ctx, glowColor, star.x + star.size * 0.5, star.y + star.size * 0.5, star.size * 2.6, 0.42 * ctx.globalAlpha);
-            ctx.fillStyle = star.speed > 2 ? '#bae6fd' : '#f5d0fe';
-            const streakH = star.speed > 2 ? star.size + star.speed * 2.2 : star.size;
-            ctx.fillRect(star.x, star.y, star.size * 0.85, streakH);
-            ctx.fillStyle = '#ffffff';
-        } else {
-            ctx.fillRect(star.x, star.y, star.size, star.size);
-        }
+        ctx.fillRect(star.x, star.y, star.size, star.size);
     }
+
+    const prevOp = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < stars.length; i++) {
+        const star = stars[i];
+        if (star.size <= 2) continue;
+        const pulse = Math.sin(gameTime * 0.05 + star.x) * 0.3 + 0.7;
+        const starAlpha = star.alpha * pulse;
+        const glowColor = star.speed > 2 ? '#22d3ee' : '#e879f9';
+        const r = star.size * 2.6;
+        ctx.globalAlpha = 0.42 * starAlpha;
+        ctx.drawImage(getGlowSprite(glowColor), star.x + star.size * 0.5 - r, star.y + star.size * 0.5 - r, r * 2, r * 2);
+        ctx.globalAlpha = starAlpha;
+        ctx.fillStyle = star.speed > 2 ? '#bae6fd' : '#f5d0fe';
+        const streakH = star.speed > 2 ? star.size + star.speed * 2.2 : star.size;
+        ctx.fillRect(star.x, star.y, star.size * 0.85, streakH);
+    }
+    ctx.globalCompositeOperation = prevOp;
     ctx.globalAlpha = 1;
 };
 
@@ -339,8 +348,6 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
     }
 
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
     ctx.translate(jitterX, jitterY);
 
     if (b.variant === 'PLAYER_MISSILE') {
@@ -608,9 +615,8 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
     const hdImg = HD_SHIPS[player.shipId];
     if (hdImg && hdImg.complete && hdImg.naturalWidth > 0) {
         const transparentShip = getTransparentImageCanvas(`SHIP_${player.shipId}`, hdImg, 256);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(transparentShip || hdImg, -player.width / 2, -player.height / 2, player.width, player.height);
+        const scaledShip = getScaledSprite(`SHIP_${player.shipId}`, transparentShip || hdImg, player.width, player.height);
+        ctx.drawImage(scaledShip, -player.width / 2, -player.height / 2, player.width, player.height);
     } else {
         let spriteKey = 'PLAYER';
         if (player.lean < -1.5) spriteKey = 'PLAYER_LEFT_HARD';
@@ -750,29 +756,32 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
 
     const hdEnemy = HD_ENEMIES[alien.type.toString()];
     if (hdEnemy && hdEnemy.complete && hdEnemy.naturalWidth > 0) {
+        const typeKey = alien.type.toString();
         const maxDim = (alien.type === AlienType.BOSS || alien.type === AlienType.MOTHERSHIP || isSupreme) ? 512 : 256;
-        const transparentCanvas = getTransparentImageCanvas(alien.type.toString(), hdEnemy, maxDim);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        const source = transparentCanvas || hdEnemy;
-        ctx.drawImage(source, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
+        const transparentCanvas = getTransparentImageCanvas(typeKey, hdEnemy, maxDim);
+        const baseSource = transparentCanvas || hdEnemy;
+        const scaledSource = getScaledSprite(typeKey, baseSource, alien.width, alien.height);
+        ctx.drawImage(scaledSource, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
 
-        // Masked Hull Overlay: Hit Flash OR Progressive 3-Tier Visual Damage Tint
+        // Masked Hull Overlay: Hit Flash (cached silhouette = 1 drawImage) OR Progressive 3-Tier Visual Damage Tint
         const hasMultiHp = alien.maxHp > 2;
         const isCriticalDmg = hasMultiHp && hpRatio < 0.25;
         const isLightOrHeavyDmg = hasMultiHp && hpRatio < 0.70;
         const showHitFlash = (alien.hitFlashTimer || 0) > 0;
 
-        if (showHitFlash || isCriticalDmg || isLightOrHeavyDmg) {
+        if (showHitFlash) {
+            const flashSprite = getFlashSprite(typeKey, baseSource, alien.width, alien.height);
+            if (flashSprite) {
+                ctx.drawImage(flashSprite, -alien.width / 2, -alien.height / 2, alien.width, alien.height);
+            }
+        } else if (isCriticalDmg || isLightOrHeavyDmg) {
             const flashW = transparentCanvas ? transparentCanvas.width : hdEnemy.naturalWidth;
             const flashH = transparentCanvas ? transparentCanvas.height : hdEnemy.naturalHeight;
             const flash = getHitFlashCanvas(flashW, flashH);
             if (flash) {
-                flash.ctx.drawImage(source, 0, 0, flashW, flashH);
+                flash.ctx.drawImage(baseSource, 0, 0, flashW, flashH);
                 flash.ctx.globalCompositeOperation = 'source-atop';
-                if (showHitFlash) {
-                    flash.ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-                } else if (isCriticalDmg) {
+                if (isCriticalDmg) {
                     const critPulse = 0.22 + Math.abs(Math.sin(gameTime * 0.32 + alien.timeOffset)) * 0.36;
                     flash.ctx.fillStyle = `rgba(239, 68, 68, ${critPulse.toFixed(2)})`;
                 } else {
@@ -858,8 +867,9 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
 };
 
 const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], gameTime: number, cache: Record<string, HTMLCanvasElement>) => {
-    powerUps.forEach(p => {
-        if (p.lifeTime < 180 && Math.floor(p.lifeTime / 8) % 2 === 0) return;
+    for (let i = 0; i < powerUps.length; i++) {
+        const p = powerUps[i];
+        if (p.lifeTime < 180 && Math.floor(p.lifeTime / 8) % 2 === 0) continue;
         ctx.save();
         ctx.translate(p.pos.x + p.width/2, p.pos.y + p.height/2);
         const scale = 1.05 + Math.sin(gameTime * 0.12 + p.timeOffset) * 0.1;
@@ -875,11 +885,9 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         else if (p.type === PowerUpType.SIDEWINDER) spriteKey = 'POWERUP_SIDEWINDER';
         else if (p.type === PowerUpType.REPAIR_KIT) spriteKey = 'POWERUP_REPAIR';
 
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
         drawCachedSprite(ctx, cache, spriteKey, -17, -17, 34, 34);
         ctx.restore();
-    });
+    }
 };
 
 const renderParticles = (ctx: CanvasRenderingContext2D, particles: Particle[]) => {
@@ -972,7 +980,8 @@ export const drawGame = (
     },
     cache: Record<string, HTMLCanvasElement>
 ) => {
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const shake = gameState.shakeIntensity || 0;
     ctx.save();
@@ -986,11 +995,17 @@ export const drawGame = (
     renderBlastZones(ctx, gameState.blastZones, gameState.gameTime);
     
     if (gameState.player.active) {
-        gameState.bullets.forEach(b => renderBullet(ctx, b, gameState.gameTime, gameState.player, cache));
+        const bullets = gameState.bullets;
+        for (let i = 0; i < bullets.length; i++) {
+            renderBullet(ctx, bullets[i], gameState.gameTime, gameState.player, cache);
+        }
         renderPlayer(ctx, gameState.player, gameState.gameTime, cache);
     }
     
-    gameState.aliens.forEach(a => renderAlien(ctx, a, gameState.gameTime, gameState.player, cache));
+    const aliens = gameState.aliens;
+    for (let i = 0; i < aliens.length; i++) {
+        renderAlien(ctx, aliens[i], gameState.gameTime, gameState.player, cache);
+    }
     renderPowerUps(ctx, gameState.powerUps, gameState.gameTime, cache);
     renderParticles(ctx, gameState.particles);
     ctx.restore();
