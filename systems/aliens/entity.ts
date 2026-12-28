@@ -1,5 +1,5 @@
 
-import { Alien, AlienType, MovementType } from '../../types';
+import { Alien, AlienType, BossModule, BossPhase, MovementType } from '../../types';
 import { AlienUpdateContext } from './types';
 
 // Classe de base abstraite pour tous les aliens
@@ -39,7 +39,9 @@ export abstract class AlienEntity implements Alien {
     sniperTimer?: number;
     ufoState?: 'PATROL' | 'CHARGE' | 'BEAM';
     beamTimer?: number;
-    bossPhase?: 1 | 2;
+    bossPhase?: BossPhase;
+    modules?: BossModule[];
+    phaseTransitionTimer?: number;
     hitFlashTimer?: number;
 
     constructor(props: Alien) {
@@ -78,6 +80,8 @@ export abstract class AlienEntity implements Alien {
         if (props.sniperPhase) this.sniperPhase = props.sniperPhase;
         if (props.ufoState) this.ufoState = props.ufoState;
         if (props.bossPhase !== undefined) this.bossPhase = props.bossPhase;
+        if (props.modules !== undefined) this.modules = props.modules;
+        if (props.phaseTransitionTimer !== undefined) this.phaseTransitionTimer = props.phaseTransitionTimer;
         if (props.hitFlashTimer !== undefined) this.hitFlashTimer = props.hitFlashTimer;
     }
 

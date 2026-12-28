@@ -9,12 +9,36 @@ export enum GameState {
   VICTORY = 'VICTORY'
 }
 
+export type BossPhase = 1 | 2 | 3;
+
+export type BossModuleKind = 'TURRET' | 'SHIELD_GEN' | 'LAUNCH_BAY' | 'CANNON' | 'CORE';
+
+export interface BossModule {
+    id: string;
+    kind: BossModuleKind;
+    label: string;
+    offsetX: number;         // relatif à alien.pos.x
+    offsetY: number;         // relatif à alien.pos.y
+    width: number;
+    height: number;
+    hp: number;
+    maxHp: number;
+    destroyed: boolean;
+    scoreBonus: number;
+    dropCategory?: PowerUpCategory;
+    hitFlashTimer?: number;
+}
+
 export interface BossStatus {
     active: boolean;
     name: string;
     hp: number;
     maxHp: number;
     color: string;
+    phase?: BossPhase;
+    activeModules?: number;
+    totalModules?: number;
+    shieldProtected?: boolean;
 }
 
 export enum PowerUpType {
@@ -140,7 +164,9 @@ export interface Alien extends Entity {
   shieldHp?: number; 
   burnTimer?: number;
   burnDamage?: number;
-  bossPhase?: 1 | 2;
+  bossPhase?: BossPhase;
+  modules?: BossModule[];
+  phaseTransitionTimer?: number;
   movementType: MovementType;
   startX: number;
   baseY?: number; // Added for vertical oscillation reference
