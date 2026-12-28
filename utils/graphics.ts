@@ -1,5 +1,6 @@
 import { PALETTES } from '../constants/palettes';
 import { SPRITES } from '../constants/sprites';
+import { generateHDPhase3Sprites } from './hdVectorSprites';
 
 // HD Ship & Enemy Images Cache
 export const HD_SHIPS: Record<string, HTMLImageElement> = {};
@@ -73,6 +74,15 @@ export const getTransparentImageCanvas = (
     ctx.drawImage(img, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
+
+    // Fast path: native 32-bit RGBA PNGs (Phases 1-2) already have transparent corners — skip white BFS filter
+    const corners = [0, w - 1, (h - 1) * w, (h - 1) * w + (w - 1)];
+    const hasNativeAlpha = corners.every(idx => data[idx * 4 + 3] === 0);
+    if (hasNativeAlpha) {
+        TRANSPARENT_CACHE[key] = canvas;
+        return canvas;
+    }
+
     const total = w * h;
     const visited = new Uint8Array(total);
     const queue = new Int32Array(total);
@@ -161,8 +171,8 @@ const enemyPaths: Record<string, string> = {
     'JELLYFISH': '/assets/enemies/enemy_jellyfish.png',
     'BOSS': '/assets/enemies/enemy_boss.png',
     'MOTHERSHIP': '/assets/enemies/enemy_mothership.png',
-    'SUPREME_ARTILLERY': '/assets/enemies/enemy_artillery.png',
-    'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_mothership.png',
+    'SUPREME_ARTILLERY': '/assets/enemies/enemy_supreme_artillery.png',
+    'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_supreme_mothership.png',
 };
 
 const LARGE_SPRITE_KEYS = new Set(['BOSS', 'MOTHERSHIP', 'SUPREME_ARTILLERY', 'SUPREME_MOTHERSHIP']);
@@ -324,6 +334,9 @@ export const generateAllSprites = (): Record<string, HTMLCanvasElement> => {
         });
     });
     
+    // Override legacy ASCII power-ups, missiles, and enemy projectiles with HD Vector-Neon sprites (Phase 3)
+    Object.assign(cache, generateHDPhase3Sprites());
+
     console.log(`[GRAPHICS] Generation complete. Cached Sprites: ${Object.keys(cache).length}`);
     return cache;
 };

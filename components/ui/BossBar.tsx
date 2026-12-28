@@ -12,16 +12,16 @@ export const BossBar: React.FC<{ status: BossStatus }> = ({ status }) => {
     return (
         <div className="w-full max-w-[800px] mb-2 animate-in fade-in slide-in-from-top-4 duration-500 h-[44px] z-30">
             <div className="flex justify-between items-end mb-1 px-2">
-                <div className={`flex items-center gap-2 ${isCritical ? 'text-red-500' : 'text-red-400'} font-black tracking-[0.25em] text-sm animate-pulse drop-shadow-[0_0_10px_red]`}>
-                    <ShieldAlert size={18} className="animate-bounce" />
+                <div className={`font-display flex items-center gap-2 ${isCritical ? 'text-rose-400' : 'text-red-400'} font-black tracking-[0.22em] text-xs animate-pulse drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]`}>
+                    <ShieldAlert size={16} />
                     <span>WARNING — {status.name || 'TARGET BOSS'}</span>
                 </div>
-                <div className="text-red-300 font-mono text-xs font-bold drop-shadow-[0_0_5px_red]">
+                <div className="text-rose-200 font-hud text-xs font-bold">
                     {Math.ceil(status.hp)} / {status.maxHp} HP
                 </div>
             </div>
             
-            <div className="relative h-6 bg-gray-950/90 border-2 border-red-500/80 rounded-lg skew-x-[-12deg] overflow-hidden shadow-[0_0_25px_rgba(239,68,68,0.5)]">
+            <div className="relative h-5 bg-[#090617]/95 border border-rose-500/80 rounded-md skew-x-[-12deg] overflow-hidden shadow-[0_0_24px_rgba(239,68,68,0.45)]">
                 {/* Background Grid */}
                 <div className="absolute inset-0 bg-[linear-gradient(45deg,transparent_25%,rgba(255,0,0,0.15)_25%,rgba(255,0,0,0.15)_50%,transparent_50%,transparent_75%,rgba(255,0,0,0.15)_75%,rgba(255,0,0,0.15)_100%)] bg-[length:12px_12px]" />
                 

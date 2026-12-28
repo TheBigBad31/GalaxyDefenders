@@ -18,11 +18,11 @@ export const HealthGauge: React.FC<GaugeProps> = ({ value, max, className }) => 
 
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <div className="flex justify-between items-end text-xs uppercase tracking-widest font-bold">
-        <span className={`flex items-center gap-2 ${isCritical ? 'text-red-500 animate-pulse' : 'text-red-400'}`}>
-          <Activity size={14} /> Hull
+      <div className="flex justify-between items-end text-[11px] uppercase tracking-widest font-bold">
+        <span className={`font-display flex items-center gap-1.5 ${isCritical ? 'text-rose-400 animate-pulse' : 'text-red-400'}`}>
+          <Activity size={13} /> Hull
         </span>
-        <span className="text-red-300 font-mono">{Math.ceil(value)}/{max}</span>
+        <span className="text-rose-200 font-hud">{Math.ceil(value)}/{max}</span>
       </div>
       
       {/* Container with skewed look */}
@@ -51,14 +51,14 @@ export const ShieldGauge: React.FC<GaugeProps> = ({ value, max, className }) => 
 
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <div className="flex justify-between items-end text-xs uppercase tracking-widest font-bold">
-        <span className="flex items-center gap-2 text-cyan-400">
-          <Shield size={14} /> Deflector
+      <div className="flex justify-between items-end text-[11px] uppercase tracking-widest font-bold">
+        <span className="font-display flex items-center gap-1.5 text-cyan-400">
+          <Shield size={13} /> Deflector
         </span>
-        <span className="text-cyan-300 font-mono">{Math.floor(value)}/{safeMax}</span>
+        <span className="text-cyan-200 font-hud">{Math.floor(value)}/{safeMax}</span>
       </div>
 
-      <div className="relative h-4 bg-gray-900 border border-gray-700 rounded-sm transform skew-x-12 overflow-hidden shadow-inner">
+      <div className="relative h-3.5 bg-[#090617] border border-cyan-500/40 rounded-sm transform skew-x-12 overflow-hidden shadow-inner">
         {/* Background Grid Pattern */}
         <div className="absolute inset-0 opacity-20 bg-[linear-gradient(90deg,transparent_50%,rgba(0,0,0,0.5)_50%)] bg-[length:4px_4px]" />
         
@@ -88,18 +88,18 @@ export const MissileGauge: React.FC<GaugeProps> = ({ value, className }) => {
   
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <div className="flex justify-between items-end text-xs uppercase tracking-widest font-bold">
-        <span className={`flex items-center gap-2 ${isReady ? 'text-orange-400' : 'text-orange-700'}`}>
-          <Bomb size={14} /> Payload
+      <div className="flex justify-between items-end text-[11px] uppercase tracking-widest font-bold">
+        <span className={`font-display flex items-center gap-1.5 ${isReady ? 'text-orange-400' : 'text-orange-600'}`}>
+          <Bomb size={13} /> Payload
         </span>
         {isReady ? (
-            <span className="text-orange-400 font-mono animate-pulse bg-orange-900/30 px-1 rounded">READY [X]</span>
+            <span className="text-amber-300 font-hud animate-pulse bg-orange-500/20 border border-orange-400/40 px-1.5 rounded">READY [X]</span>
         ) : (
-            <span className="text-gray-600 font-mono text-[10px]">RELOADING</span>
+            <span className="text-slate-500 font-hud text-[10px]">RELOADING</span>
         )}
       </div>
 
-      <div className="relative h-4 bg-gray-900 border border-gray-700 rounded-sm overflow-hidden">
+      <div className="relative h-3.5 bg-[#090617] border border-orange-500/35 rounded-sm overflow-hidden">
         {/* Striped Background for empty space */}
         <div className="absolute inset-0 opacity-10 bg-[repeating-linear-gradient(45deg,transparent,transparent_5px,#f97316_5px,#f97316_10px)]" />
 

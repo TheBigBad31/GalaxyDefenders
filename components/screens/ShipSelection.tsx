@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle, Trophy } from 'lucide-react';
 import { ShipConfig } from '../../types';
-import PixelSprite from '../PixelSprite';
 import { highScoreService } from '../../services/highScoreService';
 
 interface ShipSelectionProps {
@@ -45,17 +44,17 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect })
     }, [ships, selectedIndex, onSelect]);
 
     return (
-    <div className="absolute inset-0 bg-gray-950/95 z-20 flex flex-col items-center justify-center p-8 backdrop-blur-lg">
-        <div className="text-center mb-6">
-            <h2 className="text-4xl font-extrabold mb-1 text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-yellow-400 tracking-widest drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">
+    <div className="absolute inset-0 bg-[#05020f]/95 z-20 flex flex-col items-center justify-center p-6 backdrop-blur-lg">
+        <div className="text-center mb-5">
+            <h2 className="font-display text-3xl md:text-4xl font-black mb-1 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300 tracking-[0.18em] drop-shadow-[0_0_16px_rgba(34,211,238,0.45)]">
                 SELECT YOUR SHIP
             </h2>
-            <p className="text-xs text-cyan-500/70 font-mono tracking-[0.3em]">PILOT ARCHETYPE & WEAPON SYSTEM</p>
+            <p className="text-xs text-cyan-400/80 font-hud tracking-[0.3em] uppercase">PILOT ARCHETYPE & WEAPON SYSTEM</p>
         </div>
 
-        <div className="grid grid-cols-3 gap-5 w-full max-w-3xl">
+        <div className="grid grid-cols-3 gap-4 w-full max-w-3xl">
             {ships.map((ship, idx) => {
-                const spriteKey = `PLAYER_${ship.id}_BASE`;
+                const hdShipSrc = `/assets/ships/ship_${ship.id.toLowerCase()}.png`;
                 const isSelected = idx === selectedIndex;
                 const bestRecord = highScoreService.getBestForShip(ship.id);
                 return (
@@ -64,53 +63,55 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect })
                         onClick={() => onSelect(ship)}
                         onMouseEnter={() => setSelectedIndex(idx)}
                         className={`
-                            relative p-5 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all duration-300 group
-                            backdrop-blur-md shadow-xl
+                            relative p-4 rounded-xl border flex flex-col items-center gap-2.5 transition-transform duration-200 group
+                            backdrop-blur-md shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300
                             ${isSelected
-                                ? 'bg-gray-800/90 scale-105 border-cyan-400 ring-2 ring-cyan-400/70 shadow-[0_0_30px_rgba(34,211,238,0.3)]'
-                                : 'bg-gray-900/80 border-cyan-900/50 hover:bg-gray-800/90 hover:scale-105 hover:border-cyan-400'
+                                ? 'bg-[#120d26]/95 scale-[1.03] border-cyan-400 ring-1 ring-cyan-400/60 shadow-[0_0_28px_rgba(34,211,238,0.28)]'
+                                : 'bg-[#090617]/90 border-slate-800 hover:bg-[#120d26]/90 hover:scale-[1.03] hover:border-cyan-400/70'
                             }
                         `}
                     >
-                        {/* Glow effect behind ship */}
-                        <div className="w-20 h-20 flex items-center justify-center relative">
-                            <div className="absolute inset-0 bg-cyan-500/10 rounded-full blur-xl group-hover:bg-cyan-400/20 transition-all"></div>
-                            <div className={`${ship.color} drop-shadow-[0_0_12px_currentColor] transition-transform duration-300 group-hover:scale-110`}>
-                                <PixelSprite spriteKey={spriteKey} scale={ship.scale ? 1.8 : 2.2} />
-                            </div>
+                        {/* HD 512x512 Option B Maîtrisée Ship Sprite */}
+                        <div className="w-24 h-24 flex items-center justify-center relative">
+                            <div className="absolute inset-1 bg-cyan-500/10 rounded-full blur-xl group-hover:bg-cyan-400/20 transition-opacity" />
+                            <img
+                                src={hdShipSrc}
+                                alt={ship.name}
+                                className="w-24 h-24 object-contain relative z-10 drop-shadow-[0_0_14px_rgba(34,211,238,0.3)] transition-transform duration-200 group-hover:scale-110"
+                            />
                         </div>
 
                         <div className="text-center w-full">
-                            <h3 className={`font-black text-xl tracking-wider ${ship.color} drop-shadow-[0_0_8px_currentColor]`}>
+                            <h3 className={`font-display font-black text-lg tracking-wider ${ship.color}`}>
                                 {ship.name}
                             </h3>
-                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 border-b border-gray-800 pb-1">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-1.5 border-b border-slate-800 pb-1 font-hud">
                                 {ship.role}
                             </p>
-                            <p className="text-[11px] text-gray-300 leading-tight h-10 px-1 font-mono">
+                            <p className="text-[11px] text-slate-300 leading-snug h-11 px-1 font-hud">
                                 {ship.description}
                             </p>
-                            <div className="mt-2 pt-2 border-t border-gray-800/80 flex items-center justify-between text-[10px] font-mono">
-                                <span className="flex items-center gap-1 text-amber-400/90 font-bold">
+                            <div className="mt-2 pt-2 border-t border-slate-800/90 flex items-center justify-between text-[10px] font-hud">
+                                <span className="flex items-center gap-1 text-amber-300 font-bold">
                                     <Trophy size={11} />
-                                    BEST {bestRecord ? bestRecord.score.toString().padStart(6, '0') : '------'}
+                                    {bestRecord ? bestRecord.score.toString().padStart(6, '0') : '------'}
                                 </span>
-                                <span className="text-cyan-400/80 font-bold">
+                                <span className="text-cyan-300 font-bold">
                                     SEC {bestRecord ? bestRecord.level : '-'}
                                 </span>
                             </div>
                         </div>
 
                         <div className={`absolute top-3 right-3 transition-opacity ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-                            <CheckCircle size={20} className={ship.color} />
+                            <CheckCircle size={18} className={ship.color} />
                         </div>
                     </button>
                 );
             })}
         </div>
 
-        <div className="mt-6 text-xs font-mono text-cyan-400/60 animate-pulse tracking-widest">
-            ► [↑/↓/←/→] NAVIGATE • PRESS ENTER / SPACE OR CLICK TO DEPLOY
+        <div className="mt-5 text-xs font-hud text-cyan-300/75 tracking-widest">
+            ► [↑/↓/←/→] NAVIGATE • ENTER / SPACE OR CLICK TO DEPLOY
         </div>
     </div>
     );
