@@ -41,9 +41,9 @@ export const SidePanel: React.FC<SidePanelProps> = ({
     };
 
     return (
-        <div id="ship-panel" className="w-[290px] bg-gray-950/85 backdrop-blur-xl border-2 border-cyan-500/40 rounded-2xl overflow-hidden shadow-[0_0_35px_rgba(6,182,212,0.2)] flex flex-col z-20 h-[600px] mt-[52px] transition-all">
+        <div id="ship-panel" className="w-[290px] bg-[#070512]/92 backdrop-blur-xl border border-cyan-500/40 rounded-xl overflow-hidden shadow-[0_0_32px_rgba(34,211,238,0.16)] flex flex-col z-20 h-[600px] mt-[52px]">
             {/* Top Pilot Profile Header */}
-            <div className="bg-gray-950/90 p-2.5 border-b border-cyan-900/50 flex justify-between items-center">
+            <div className="bg-[#0c081d]/95 p-2.5 border-b border-cyan-500/25 flex justify-between items-center">
                 <PlayerProfileBadge user={currentUser} compact={false} />
             </div>
 
@@ -63,13 +63,13 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                 />
             </div>
             {combo && combo.count > 0 && (
-                <div className="px-2 py-1 bg-slate-900/90 border border-amber-500/40 rounded flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold text-amber-400 tracking-wider">
+                <div className="mx-2 mb-1.5 px-2.5 py-1.5 bg-[#0c081d] border border-amber-400/50 rounded-lg flex items-center justify-between gap-2 shadow-[0_0_12px_rgba(250,204,21,0.18)]">
+                    <span className="font-display text-[10px] font-bold text-amber-300 tracking-wider">
                         COMBO x{combo.multiplier} ({combo.count})
                     </span>
-                    <div className="flex-1 h-1.5 bg-slate-800 rounded overflow-hidden">
+                    <div className="flex-1 h-1.5 bg-slate-900 rounded-full overflow-hidden">
                         <div
-                            className="h-full bg-amber-400 transition-all duration-75"
+                            className="h-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-75"
                             style={{ width: `${Math.round((combo.timer / combo.maxTimer) * 100)}%` }}
                         />
                     </div>
@@ -77,7 +77,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
             )}
             
             {/* Footer / Utility Panel */}
-            <div className="bg-gray-950/90 p-3 border-t border-cyan-900/50 flex justify-between items-center text-[10px] font-mono text-cyan-400/70">
+            <div className="bg-[#0c081d]/95 p-3 border-t border-cyan-500/25 flex justify-between items-center text-[10px] font-hud text-cyan-300/80">
                 <div className="flex items-center gap-2">
                     <Cpu size={14} className="text-cyan-400 animate-pulse"/>
                     <span className="tracking-widest font-bold">CORE ONLINE</span>
@@ -87,7 +87,8 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                     {onTogglePause && (gameState === GameState.PLAYING || gameState === GameState.PAUSED) && (
                         <button
                             onClick={onTogglePause}
-                            className="p-1.5 rounded-lg bg-gray-900/80 hover:bg-gray-800 transition-all border border-cyan-500/40 hover:border-cyan-400 text-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.2)]"
+                            aria-label={gameState === GameState.PAUSED ? "Reprendre" : "Pause"}
+                            className="p-1.5 rounded-lg bg-[#120d26] hover:bg-[#1b1438] transition-colors border border-cyan-500/40 hover:border-cyan-300 text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                             title={gameState === GameState.PAUSED ? "Reprendre [P]" : "Pause [P]"}
                         >
                             {gameState === GameState.PAUSED ? <Play size={14} /> : <Pause size={14} />}
@@ -97,7 +98,8 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                     {onOpenHelp && (
                         <button
                             onClick={onOpenHelp}
-                            className="p-1.5 rounded-lg bg-gray-900/80 hover:bg-gray-800 transition-all border border-cyan-500/40 hover:border-cyan-400 text-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.2)]"
+                            aria-label="Codex / Aide"
+                            className="p-1.5 rounded-lg bg-[#120d26] hover:bg-[#1b1438] transition-colors border border-cyan-500/40 hover:border-cyan-300 text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                             title="Codex / Aide"
                         >
                             <HelpCircle size={14} />
@@ -106,7 +108,8 @@ export const SidePanel: React.FC<SidePanelProps> = ({
 
                     <button 
                         onClick={onCheat}
-                        className="p-1.5 rounded-lg bg-gray-900/80 hover:bg-gray-800 transition-all group flex items-center gap-2 border border-yellow-600/50 hover:border-yellow-400 text-yellow-400 shadow-[0_0_8px_rgba(234,179,8,0.2)]"
+                        aria-label="Spawn Random Powerup"
+                        className="p-1.5 rounded-lg bg-[#120d26] hover:bg-[#1b1438] transition-colors group flex items-center gap-2 border border-amber-500/45 hover:border-amber-300 text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                         title="Spawn Random Powerup"
                     >
                         <Terminal size={14} />
@@ -114,7 +117,8 @@ export const SidePanel: React.FC<SidePanelProps> = ({
 
                     <button 
                         onClick={onToggleVolume}
-                        className="p-1.5 px-2.5 rounded-lg bg-gray-900/80 hover:bg-gray-800 transition-all group flex items-center gap-2 border border-cyan-500/40 hover:border-cyan-400 text-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.2)]"
+                        aria-label="Toggle Volume"
+                        className="p-1.5 px-2.5 rounded-lg bg-[#120d26] hover:bg-[#1b1438] transition-colors group flex items-center gap-1.5 border border-cyan-500/40 hover:border-cyan-300 text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                         title="Toggle Volume"
                     >
                         {getVolumeIcon()}

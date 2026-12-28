@@ -7,11 +7,25 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;800;900&display=swap');
       body {
-        font-family: 'Press Start 2P', monospace;
-        background-color: #000;
-        overflow: hidden; /* Prevent scrolling */
+        font-family: 'JetBrains Mono', monospace;
+        background-color: #05020f;
+        color: #f8fafc;
+        overflow: hidden;
+      }
+      .font-display {
+        font-family: 'Orbitron', sans-serif;
+      }
+      .font-hud {
+        font-family: 'JetBrains Mono', monospace;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
       }
     </style>
   </head>
