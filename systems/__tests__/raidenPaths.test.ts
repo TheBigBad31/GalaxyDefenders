@@ -294,6 +294,40 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         expect(ambush[0].pathState?.phase).not.toBe('DELAY');
     });
 
+    it('keeps entryTelegraph inactive during baseDelay: 60 until within telegraph window (Rear Ambush & Sniper Battery)', () => {
+        const ambush = spawnRearAmbush(2, { count: 4, baseDelay: 60 });
+        const snipers = spawnSniperBattery(2, { count: 2, baseDelay: 60 });
+
+        // At spawn with baseDelay: 60, delay > maxTimer so telegraph timer starts at 0
+        for (const a of [...ambush, ...snipers]) {
+            expect(a.entryTelegraph?.timer).toBe(0);
+        }
+
+        const ctxAmbush = makeCtx(ambush);
+        // After 30 frames, still outside telegraph window (60 - 30 = 30 > 0 remaining before telegraph)
+        for (let f = 0; f < 30; f++) {
+            ctxAmbush.gameTime = f;
+            for (const a of ambush) updateAlien(a, ctxAmbush);
+        }
+        expect(ambush[0].entryTelegraph?.timer).toBe(0);
+
+        // After 35 more frames (65 total > 60), first ship is inside its 54f telegraph window
+        for (let f = 30; f < 65; f++) {
+            ctxAmbush.gameTime = f;
+            for (const a of ambush) updateAlien(a, ctxAmbush);
+        }
+        expect(ambush[0].entryTelegraph?.timer).toBeGreaterThan(0);
+        expect(ambush[0].entryTelegraph?.timer).toBeLessThanOrEqual(ambush[0].entryTelegraph!.maxTimer);
+
+        // After full delay (60 + 54 = 114f), telegraph clears to 0 and ship enters
+        for (let f = 65; f < 120; f++) {
+            ctxAmbush.gameTime = f;
+            for (const a of ambush) updateAlien(a, ctxAmbush);
+        }
+        expect(ambush[0].entryTelegraph?.timer).toBe(0);
+        expect(ambush[0].pathState?.phase).not.toBe('DELAY');
+    });
+
     it('choreographs all 20 squadron patterns across Sectors 1–4 in waveManager', () => {
         const seen = new Set<string>();
         for (let L = 1; L <= 4; L++) {

@@ -181,7 +181,7 @@ const stepActionPhase = (alien: Alien, state: PathState, ctx: AlienUpdateContext
         const ampX = action.swayAmpX ?? 0;
         const ampY = action.swayAmpY ?? 0;
         const cx = action.anchorX + Math.sin(f * freq) * ampX;
-        const cy = action.anchorY + Math.cos(f * freq * 0.7) * ampY;
+        const cy = action.anchorY + Math.sin(f * freq * 0.7) * ampY;
         alien.pos.x = cx - alien.width * 0.5;
         alien.pos.y = cy - alien.height * 0.5;
     } else if (action.kind === 'SNIPER_HOLD') {
@@ -248,9 +248,10 @@ export const stepAlienPath = (alien: Alien, ctx: AlienUpdateContext): boolean =>
         alien.vy = 0;
 
         if (alien.entryTelegraph) {
-            if (state.delayRemaining <= alien.entryTelegraph.maxTimer) {
-                alien.entryTelegraph.timer = Math.max(0, state.delayRemaining);
-            }
+            alien.entryTelegraph.timer =
+                state.delayRemaining <= alien.entryTelegraph.maxTimer
+                    ? Math.max(0, state.delayRemaining)
+                    : 0;
         }
 
         if (state.delayRemaining <= 0) {

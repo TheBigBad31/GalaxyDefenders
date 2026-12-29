@@ -253,7 +253,7 @@ export const spawnSniperBattery = (level: number, opts: AnchorPatternOptions = {
                 x,
                 y: 12,
                 color: '#ef4444',
-                timer: telegraphDur,
+                timer: delay <= telegraphDur ? delay : 0,
                 maxTimer: telegraphDur,
                 label: 'SNIPER'
             }

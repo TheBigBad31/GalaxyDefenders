@@ -227,6 +227,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
     const squad: Alien[] = [];
     for (let i = 0; i < perSide; i++) {
         const delay = baseDelay + telegraphDuration + i * 14;
+        const rightDelay = delay + 6;
 
         squad.push(createPathAlien(
             unitType,
@@ -247,7 +248,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
                 x: 16,
                 y: CANVAS_HEIGHT - 130,
                 color: '#f97316',
-                timer: telegraphDuration,
+                timer: delay <= telegraphDuration ? delay : 0,
                 maxTimer: telegraphDuration,
                 label: 'AMBUSH'
             }
@@ -257,7 +258,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
             unitType,
             createPathState({
                 patternId: 'REAR_AMBUSH',
-                delay: delay + 6,
+                delay: rightDelay,
                 enterSegments: rightEnter,
                 exitSegments: rightExit,
                 fireMode: 'AIMED',
@@ -272,7 +273,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
                 x: CANVAS_WIDTH - 16,
                 y: CANVAS_HEIGHT - 130,
                 color: '#f97316',
-                timer: telegraphDuration,
+                timer: rightDelay <= telegraphDuration ? rightDelay : 0,
                 maxTimer: telegraphDuration,
                 label: 'AMBUSH'
             }
