@@ -3,6 +3,7 @@ import {
   GameState, AlienType, PowerUpType, PlayerStats, ShipConfig, BossStatus
 } from '../types';
 import { GameEngine } from '../systems/GameEngine';
+import { GamepadModel } from '../systems/input';
 import { ComboState } from '../systems/combo';
 import { generateAlienTaunt } from '../services/tauntService';
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../constants';
@@ -17,6 +18,7 @@ interface GameCanvasProps {
   setHp: (hp: number) => void;
   setMaxHp: (maxHp: number) => void;
   setGamepadConnected: (connected: boolean) => void;
+  setGamepadModel?: (model: GamepadModel) => void;
   setShieldEnergy: (energy: number) => void;
   setPlayerStats: (stats: PlayerStats) => void;
   onCollectPowerUp: (x: number, y: number, type: PowerUpType, color: string) => void;
@@ -32,7 +34,7 @@ export interface GameCanvasRef {
 
 const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({ 
   gameState, setGameState, setScore, setCombo, setTaunt, setLevel, setHp, setMaxHp,
-  setGamepadConnected, setShieldEnergy, setPlayerStats, onCollectPowerUp, setMissileProgress,
+  setGamepadConnected, setGamepadModel, setShieldEnergy, setPlayerStats, onCollectPowerUp, setMissileProgress,
   setBossStatus, selectedShip
 }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -72,6 +74,8 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
         setHp,
         setMaxHp,
         setGamepadConnected,
+        setGamepadModel,
+        onTogglePause: (nextState) => setGameState(nextState),
         setShieldEnergy,
         setPlayerStats,
         onCollectPowerUp,

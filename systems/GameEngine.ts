@@ -16,12 +16,16 @@ import { generateAllSprites } from '../utils/graphics';
 import { createPowerUp, spawnWaveEnemies } from './spawning';
 import { createAlien } from './formations/utils';
 import { drawGame } from './renderer';
-import { playSound } from '../services/audioService';
+import { initAudio, playSound } from '../services/audioService';
 import { updateAlien } from './aliens/manager';
 import { AlienUpdateContext } from './aliens/types';
 import { updateBullet } from './bullets/manager';
 import { BulletUpdateContext } from './bullets/types';
-import { getInputState, InputState } from './input';
+import {
+  getInputState, InputState, GamepadModel, GamepadPrevState,
+  createGamepadPrevState, createInputState, detectGamepadModel
+} from './input';
+import { triggerRumble } from './haptics';
 import { handleCollisions } from './collisions';
 import { SpatialGrid } from './collisions/SpatialGrid';
 import { ComboState, createComboState, incrementCombo, tickCombo, penalizeComboOnDamage } from './combo';
@@ -35,6 +39,8 @@ export interface GameCallbacks {
     setHp: (hp: number) => void;
     setMaxHp: (maxHp: number) => void;
     setGamepadConnected: (connected: boolean) => void;
+    setGamepadModel?: (model: GamepadModel) => void;
+    onTogglePause?: (nextState: GameState.PLAYING | GameState.PAUSED) => void;
     setShieldEnergy: (energy: number) => void;
     setPlayerStats: (stats: PlayerStats) => void;
     onCollectPowerUp: (x: number, y: number, type: PowerUpType, color: string) => void;
@@ -90,8 +96,11 @@ export class GameEngine {
     
     // Inputs
     private keys: { [key: string]: boolean } = {};
-    private prevGamepadState: { [key: string]: boolean } = {};
+    private prevGamepadState: GamepadPrevState = createGamepadPrevState();
+    private inputState: InputState = createInputState();
     private lastGamepadConnected: boolean = false;
+    private lastGamepadModel: GamepadModel = null;
+    private audioUnlockedByGamepad: boolean = false;
 
     // UI Throttling
     private lastUiShield: number = -1;
@@ -156,6 +165,7 @@ export class GameEngine {
             onDeflect: () => {
                 this.combo = incrementCombo(this.combo, 2);
                 this.callbacks.setCombo?.(this.combo);
+                triggerRumble('SHIELD_DEFLECT');
             },
             handlePlayerHit: this.handlePlayerHit.bind(this),
             onCollectPowerUp: this.callbacks.onCollectPowerUp,
@@ -251,10 +261,43 @@ export class GameEngine {
         this.keys[e.code] = false;
         this.keys[e.key] = false;
     };
-    private handleGamepadConnected = () => { this.callbacks.setGamepadConnected(true); playSound('SHIELD'); };
+    private handleGamepadConnected = (e?: Event) => {
+        const gp = (e as GamepadEvent | undefined)?.gamepad;
+        if (!this.lastGamepadConnected) {
+            this.lastGamepadConnected = true;
+            this.callbacks.setGamepadConnected(true);
+        }
+        const model = gp ? detectGamepadModel(gp.id) : this.lastGamepadModel;
+        if (model !== this.lastGamepadModel) {
+            this.lastGamepadModel = model;
+            this.callbacks.setGamepadModel?.(model);
+        }
+        playSound('SHIELD');
+    };
     private handleGamepadDisconnected = () => {
-        const gps = navigator.getGamepads();
-        if (!Array.from(gps).some(gp => gp && gp.connected)) this.callbacks.setGamepadConnected(false);
+        const gps = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+            ? navigator.getGamepads()
+            : null;
+        let stillConnected = false;
+        let nextModel: GamepadModel = null;
+        if (gps) {
+            for (let i = 0; i < gps.length; i++) {
+                const gp = gps[i];
+                if (gp && gp.connected) {
+                    stillConnected = true;
+                    nextModel = detectGamepadModel(gp.id);
+                    break;
+                }
+            }
+        }
+        if (stillConnected !== this.lastGamepadConnected) {
+            this.lastGamepadConnected = stillConnected;
+            this.callbacks.setGamepadConnected(stillConnected);
+        }
+        if (nextModel !== this.lastGamepadModel) {
+            this.lastGamepadModel = nextModel;
+            this.callbacks.setGamepadModel?.(nextModel);
+        }
     };
 
     // --- GAME CONTROL ---
@@ -374,9 +417,40 @@ export class GameEngine {
 
     private update(dt: number) {
         this.gameTime++;
-        const input = getInputState(this.keys, this.prevGamepadState, this.callbacks.setGamepadConnected, this.lastGamepadConnected);
-        
-        if (input.source === 'GAMEPAD' && !this.lastGamepadConnected) this.lastGamepadConnected = true;
+        const input = getInputState(
+            this.keys,
+            this.prevGamepadState,
+            this.callbacks.setGamepadConnected,
+            this.lastGamepadConnected,
+            performance.now(),
+            this.inputState
+        );
+
+        // Synchronize gamepad connection & model state (prevents 60Hz setGamepadConnected calls on disconnect)
+        this.lastGamepadConnected = input.gamepadConnected;
+        if (input.gamepadModel !== this.lastGamepadModel) {
+            this.lastGamepadModel = input.gamepadModel;
+            this.callbacks.setGamepadModel?.(input.gamepadModel);
+        }
+
+        // Unlock Web Audio on first gamepad button press
+        if (!this.audioUnlockedByGamepad && input.anyGamepadButtonPressed) {
+            this.audioUnlockedByGamepad = true;
+            initAudio();
+        }
+
+        // Options button (rising edge): toggle PLAYING <-> PAUSED
+        if (input.justPressed.pause) {
+            if (this.gameState === GameState.PLAYING) {
+                this.gameState = GameState.PAUSED;
+                this.callbacks.onTogglePause?.(GameState.PAUSED);
+                return;
+            } else if (this.gameState === GameState.PAUSED) {
+                this.gameState = GameState.PLAYING;
+                this.callbacks.onTogglePause?.(GameState.PLAYING);
+                return;
+            }
+        }
 
         if (this.gameState !== GameState.PLAYING) {
              // Handle menu navigation inputs if needed, though handled by React usually
@@ -711,6 +785,7 @@ export class GameEngine {
                 player.missileWaveStep = 0;
                 player.missileWaveTimer = 0;
                 player.missileCooldown = Math.round(WEAPON_BALANCE.MISSILE.RELOAD_TIME * (player.missileReloadMult ?? 1.0));
+                triggerRumble('MISSILE');
             }
         }
         
@@ -1010,6 +1085,7 @@ export class GameEngine {
 
             if (bossTypes.includes(alien.type)) {
                 this.bossActive = false;
+                triggerRumble('BOSS_EXPLOSION');
                 this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
                 this.aliens.forEach(other => {
                     if (other.id !== alien.id && other.active) {
@@ -1059,6 +1135,7 @@ export class GameEngine {
         this.combo = penalizeComboOnDamage(this.combo);
         this.callbacks.setCombo?.(this.combo);
         playSound('PLAYER_HIT');
+        triggerRumble('PLAYER_HIT');
         this.createExplosion(this.player.pos.x + this.player.width/2, this.player.pos.y + this.player.height/2, '#f43f5e', 'LARGE');
         if (this.player.hp <= 0) {
             this.createExplosion(this.player.pos.x + this.player.width/2, this.player.pos.y + this.player.height/2, '#f43f5e', 'MASSIVE');
