@@ -983,9 +983,9 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
         ctx.globalCompositeOperation = prevOp;
     }
 
-    // Dynamic Enemy Motion Transform (banking with horizontal vx + organic jellyfish pulse)
-    const enemyTilt = Math.max(-0.18, Math.min(0.18, (alien.vx || 0) * 0.08));
-    const enemyScaleX = 1 - Math.abs(enemyTilt) * 0.22;
+    // Dynamic Enemy Motion Transform (smoothed banking along velocity vector + organic jellyfish pulse)
+    const enemyTilt = getSmoothedEnemyTilt(alien);
+    const enemyScaleX = 1 - Math.abs(enemyTilt) * 0.20;
     const enemyScaleY = alien.type === AlienType.JELLYFISH
         ? 1 + Math.sin(gameTime * 0.14 + alien.timeOffset) * 0.06
         : 1;
@@ -1215,6 +1215,137 @@ const renderParticles = (ctx: CanvasRenderingContext2D, particles: Particle[]) =
     ctx.globalAlpha = 1;
 };
 
+// Smooth per-alien banking angle cache (auto-GC'd, zero per-frame allocation)
+const alienTiltCache = new WeakMap<Alien, number>();
+
+const HEAVY_STABLE_TYPES = new Set<AlienType>([
+    AlienType.BOSS,
+    AlienType.MINI_DREADNOUGHT,
+    AlienType.MOTHERSHIP,
+    AlienType.SUPREME_ARTILLERY,
+    AlienType.SUPREME_MOTHERSHIP,
+]);
+
+const SEMI_HEAVY_TYPES = new Set<AlienType>([
+    AlienType.ARTILLERY,
+    AlienType.MINELAYER,
+    AlienType.BEAM_CORVETTE,
+    AlienType.REFLECTOR,
+    AlienType.JELLYFISH,
+]);
+
+export const computeTargetEnemyTilt = (alien: Alien): number => {
+    if (HEAVY_STABLE_TYPES.has(alien.type)) return 0;
+    const vx = alien.vx || 0;
+    const vy = alien.vy || 0;
+    if (Math.abs(vx) < 0.05 && Math.abs(vy) < 0.05) return 0;
+
+    if (SEMI_HEAVY_TYPES.has(alien.type)) {
+        return Math.max(-0.06, Math.min(0.06, vx * 0.03));
+    }
+
+    // Agile fighters/squadrons bank smoothly along their velocity vector (S-Curve, U-Turn, Loop, Scissors, Sweep)
+    const maxTilt = vy < -0.5 ? 0.52 : 0.44;
+    const raw = Math.atan2(vx, Math.max(2.2, Math.abs(vy) + 1.5)) * 0.85;
+    return Math.max(-maxTilt, Math.min(maxTilt, raw));
+};
+
+const getSmoothedEnemyTilt = (alien: Alien): number => {
+    const target = computeTargetEnemyTilt(alien);
+    const prev = alienTiltCache.get(alien);
+    if (prev === undefined) {
+        alienTiltCache.set(alien, target);
+        return target;
+    }
+    const next = prev + (target - prev) * 0.16;
+    const settled = Math.abs(next) < 0.002 && target === 0 ? 0 : next;
+    alienTiltCache.set(alien, settled);
+    return settled;
+};
+
+const TELEGRAPH_EDGE_BITS: Record<string, number> = {
+    'bottom-left': 1,
+    'bottom-right': 2,
+    'left': 4,
+    'right': 8,
+    'top': 16,
+};
+
+const renderEntryTelegraphs = (ctx: CanvasRenderingContext2D, aliens: Alien[], gameTime: number) => {
+    let drawnEdges = 0;
+    for (let i = 0; i < aliens.length; i++) {
+        const alien = aliens[i];
+        if (!alien.active) continue;
+        const t = alien.entryTelegraph;
+        if (!t || t.timer <= 0) continue;
+
+        const bit = TELEGRAPH_EDGE_BITS[t.edge] || 0;
+        if (bit !== 0 && (drawnEdges & bit) !== 0) continue;
+        drawnEdges |= bit;
+
+        const maxT = Math.max(1, t.maxTimer);
+        const progress = 1 - Math.max(0, Math.min(1, t.timer / maxT));
+        const blink = 0.5 + 0.5 * Math.sin(gameTime * (0.28 + progress * 0.25));
+        const alpha = 0.45 + blink * 0.5;
+        const color = t.color || '#f43f5e';
+
+        const x = Math.max(28, Math.min(CANVAS_WIDTH - 28, t.x));
+        const y = Math.max(28, Math.min(CANVAS_HEIGHT - 28, t.y));
+
+        let angle = Math.PI / 2; // top -> pointing down
+        if (t.edge === 'bottom-left') angle = -Math.PI / 4;
+        else if (t.edge === 'bottom-right') angle = (-3 * Math.PI) / 4;
+        else if (t.edge === 'left') angle = 0;
+        else if (t.edge === 'right') angle = Math.PI;
+
+        const offset = Math.sin(gameTime * 0.22) * 4;
+        drawGlow(ctx, color, x, y, 24 + blink * 10, 0.35 + blink * 0.35);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Double arcade chevron pointing into the arena
+        for (let c = 0; c < 2; c++) {
+            const cx = offset - 6 + c * 9;
+            ctx.beginPath();
+            ctx.moveTo(cx - 6, -8);
+            ctx.lineTo(cx + 4, 0);
+            ctx.lineTo(cx - 6, 8);
+            ctx.stroke();
+        }
+        // Crisp white inner highlight on front chevron
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(offset - 3, -6);
+        ctx.lineTo(offset + 7, 0);
+        ctx.lineTo(offset - 3, 6);
+        ctx.stroke();
+        ctx.restore();
+
+        if (t.label) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = 'bold 11px monospace';
+            ctx.textAlign = t.edge === 'bottom-left' || t.edge === 'left' ? 'left' : t.edge === 'bottom-right' || t.edge === 'right' ? 'right' : 'center';
+            const lx = t.edge === 'bottom-left' || t.edge === 'left' ? x + 20 : t.edge === 'bottom-right' || t.edge === 'right' ? x - 20 : x;
+            const ly = t.edge === 'top' ? y + 26 : y - 16;
+            ctx.strokeStyle = 'rgba(5, 2, 15, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(t.label, lx, ly);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(t.label, lx, ly);
+            ctx.restore();
+        }
+    }
+};
+
 const renderOverlays = (ctx: CanvasRenderingContext2D) => {
     ctx.drawImage(getOverlayCanvas(), 0, 0);
 };
@@ -1269,6 +1400,7 @@ export const drawGame = (
     }
     renderPowerUps(ctx, gameState.powerUps, gameState.gameTime, cache);
     renderParticles(ctx, gameState.particles);
+    renderEntryTelegraphs(ctx, aliens, gameState.gameTime);
     ctx.restore();
 
     renderOverlays(ctx);
