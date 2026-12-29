@@ -1,15 +1,49 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircle, Trophy } from 'lucide-react';
 import { ShipConfig } from '../../types';
 import { highScoreService } from '../../services/highScoreService';
+import type { GamepadNavEvent } from '../../App';
 
 interface ShipSelectionProps {
     ships: ShipConfig[];
     onSelect: (ship: ShipConfig) => void;
+    onCancel?: () => void;
+    gamepadEvent?: GamepadNavEvent | null;
 }
 
-export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect }) => {
+export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, onCancel, gamepadEvent }) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
+
+    useEffect(() => {
+        if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
+        lastSeqRef.current = gamepadEvent.seq;
+        const { navX, navY, confirm, cancel } = gamepadEvent.actions;
+        const cols = 3;
+
+        if (cancel) {
+            onCancel?.();
+            return;
+        }
+        if (confirm && ships[selectedIndex]) {
+            onSelect(ships[selectedIndex]);
+            return;
+        }
+        if (navX > 0) {
+            setSelectedIndex(prev => (prev + 1) % ships.length);
+        } else if (navX < 0) {
+            setSelectedIndex(prev => (prev - 1 + ships.length) % ships.length);
+        } else if (navY > 0) {
+            setSelectedIndex(prev => (prev + cols < ships.length ? prev + cols : prev % cols));
+        } else if (navY < 0) {
+            setSelectedIndex(prev => {
+                if (prev - cols >= 0) return prev - cols;
+                const col = prev % cols;
+                const lastRowStart = Math.floor((ships.length - 1) / cols) * cols;
+                return Math.min(lastRowStart + col, ships.length - 1);
+            });
+        }
+    }, [gamepadEvent, ships, selectedIndex, onSelect, onCancel]);
 
     useEffect(() => {
         const cols = 3;
@@ -111,7 +145,7 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect })
         </div>
 
         <div className="mt-5 text-xs font-hud text-cyan-300/75 tracking-widest">
-            ► [↑/↓/←/→] NAVIGATE • ENTER / SPACE OR CLICK TO DEPLOY
+            ► [↑/↓/←/→] / STICK NAVIGATE • ENTER / ✕ DEPLOY • ○ BACK
         </div>
     </div>
     );

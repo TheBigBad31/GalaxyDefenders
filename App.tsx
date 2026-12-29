@@ -16,6 +16,13 @@ import { ComboState, createComboState } from './systems/combo';
 import { FlyingIcons, FlyingPowerUp } from './components/ui/FlyingIcons';
 import { authService, UserProfile } from './services/authService';
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './constants';
+import { GamepadMenuActions, GamepadModel } from './systems/input';
+import { useGamepadMenuNav } from './hooks/useGamepadMenuNav';
+
+export interface GamepadNavEvent {
+  seq: number;
+  actions: GamepadMenuActions;
+}
 
 const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
@@ -30,6 +37,9 @@ const App: React.FC = () => {
   const [missileProgress, setMissileProgress] = useState(100); // Missile Reload Percentage
   const [showHelp, setShowHelp] = useState(false);
   const [gamepadConnected, setGamepadConnected] = useState(false);
+  const [gamepadModel, setGamepadModel] = useState<GamepadModel>(null);
+  const [gamepadEvent, setGamepadEvent] = useState<GamepadNavEvent | null>(null);
+  const gamepadSeqRef = useRef(0);
   const [flyingPowerUps, setFlyingPowerUps] = useState<FlyingPowerUp[]>([]);
   const [selectedShip, setSelectedShip] = useState<ShipConfig>(SHIPS[0]);
   const [bossStatus, setBossStatus] = useState<BossStatus>({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
@@ -58,6 +68,18 @@ const App: React.FC = () => {
 
     return () => unsubscribe();
   }, []);
+
+  useGamepadMenuNav({
+    enabled: showHelp || gameState !== GameState.PLAYING,
+    onConnectionChange: (connected, model) => {
+      setGamepadConnected(connected);
+      setGamepadModel(model);
+    },
+    onAction: (actions) => {
+      gamepadSeqRef.current += 1;
+      setGamepadEvent({ seq: gamepadSeqRef.current, actions: { ...actions } });
+    },
+  });
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -211,6 +233,8 @@ const App: React.FC = () => {
                         onStart={handleStartGame}
                         onHelp={() => setShowHelp(true)}
                         gamepadConnected={gamepadConnected}
+                        gamepadModel={gamepadModel}
+                        gamepadEvent={gamepadEvent}
                         user={currentUser}
                     />
                 )}
@@ -220,11 +244,18 @@ const App: React.FC = () => {
                     <ShipSelection 
                         ships={SHIPS}
                         onSelect={handleShipSelect}
+                        onCancel={() => setGameState(GameState.MENU)}
+                        gamepadEvent={gamepadEvent}
                     />
                 )}
 
                 {/* HELP / CODEX Overlay */}
-                {showHelp && <GameHelp onClose={() => setShowHelp(false)} />}
+                {showHelp && (
+                    <GameHelp
+                        onClose={() => setShowHelp(false)}
+                        gamepadEvent={gamepadEvent}
+                    />
+                )}
 
                 {/* Pause Overlay */}
                 {gameState === GameState.PAUSED && (
@@ -235,6 +266,7 @@ const App: React.FC = () => {
                         onRestart={handleRestartFromPause}
                         onChangeShip={() => setGameState(GameState.SHIP_SELECT)}
                         onMainMenu={() => setGameState(GameState.MENU)}
+                        gamepadEvent={gamepadEvent}
                     />
                 )}
 
@@ -248,6 +280,7 @@ const App: React.FC = () => {
                         shipId={selectedShip.id}
                         pilotName={currentUser.name}
                         pilotId={currentUser.id}
+                        gamepadEvent={gamepadEvent}
                     />
                 )}
 
@@ -258,6 +291,7 @@ const App: React.FC = () => {
                         level={level}
                         onRestart={handleRestartFromPause}
                         onMainMenu={() => setGameState(GameState.MENU)}
+                        gamepadEvent={gamepadEvent}
                     />
                 )}
         </div>

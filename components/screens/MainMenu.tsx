@@ -1,21 +1,68 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, Gamepad2, Play, Trophy, X } from 'lucide-react';
 import { UserProfile, authService } from '../../services/authService';
 import { highScoreService } from '../../services/highScoreService';
 import { PlayerProfileBadge } from '../ui/PlayerProfileBadge';
 import { GoogleLoginButton } from '../ui/GoogleLoginButton';
+import { GamepadModel } from '../../systems/input';
+import type { GamepadNavEvent } from '../../App';
 
 interface MainMenuProps {
     onStart: () => void;
     onHelp: () => void;
     gamepadConnected: boolean;
+    gamepadModel?: GamepadModel;
+    gamepadEvent?: GamepadNavEvent | null;
     user?: UserProfile;
 }
 
-export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onHelp, gamepadConnected, user }) => {
+const getControllerLabel = (model?: GamepadModel): string => {
+    if (model === 'DUALSENSE') return 'DUALSENSE CONNECTED';
+    if (model === 'DUALSHOCK4') return 'DUALSHOCK 4 CONNECTED';
+    return 'CONTROLLER CONNECTED';
+};
+
+export const MainMenu: React.FC<MainMenuProps> = ({
+    onStart,
+    onHelp,
+    gamepadConnected,
+    gamepadModel,
+    gamepadEvent,
+    user,
+}) => {
     const currentUser = user || authService.getCurrentUser();
     const [showHallOfFame, setShowHallOfFame] = useState(false);
+    const [focusedIndex, setFocusedIndex] = useState(0); // 0: PLAY, 1: DATABASE, 2: HALL OF FAME
+    const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
     const top10 = showHallOfFame ? highScoreService.getTop10() : [];
+
+    useEffect(() => {
+        if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
+        lastSeqRef.current = gamepadEvent.seq;
+        const { confirm, cancel, pause, navX, navY } = gamepadEvent.actions;
+
+        if (showHallOfFame) {
+            if (cancel || confirm) {
+                setShowHallOfFame(false);
+            }
+            return;
+        }
+
+        if (pause) {
+            onStart();
+            return;
+        }
+
+        if (navY > 0 || navX > 0) {
+            setFocusedIndex((prev) => (prev + 1) % 3);
+        } else if (navY < 0 || navX < 0) {
+            setFocusedIndex((prev) => (prev - 1 + 3) % 3);
+        } else if (confirm) {
+            if (focusedIndex === 0) onStart();
+            else if (focusedIndex === 1) onHelp();
+            else if (focusedIndex === 2) setShowHallOfFame(true);
+        }
+    }, [gamepadEvent, showHallOfFame, focusedIndex, onStart, onHelp]);
 
     return (
         <div className="absolute inset-0 bg-[#05020f] flex flex-col items-center justify-center z-10 overflow-hidden">
@@ -67,7 +114,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onHelp, gamepadConn
             {/* Primary Action Button */}
             <button
                 onClick={onStart}
-                className="group relative z-10 px-12 py-4 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display text-lg font-extrabold rounded-xl transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05020f] shadow-[0_0_32px_rgba(34,211,238,0.5)] border border-cyan-300/80 flex items-center gap-3"
+                onMouseEnter={() => setFocusedIndex(0)}
+                className={`group relative z-10 px-12 py-4 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display text-lg font-extrabold rounded-xl transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05020f] shadow-[0_0_32px_rgba(34,211,238,0.5)] border border-cyan-300/80 flex items-center gap-3 ${
+                    focusedIndex === 0 ? 'scale-105 ring-2 ring-cyan-300 ring-offset-2 ring-offset-[#05020f]' : ''
+                }`}
             >
                 <Play size={22} className="fill-white group-hover:translate-x-1 transition-transform" />
                 <span className="tracking-[0.18em]">ENGAGE MISSION</span>
@@ -77,7 +127,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onHelp, gamepadConn
             <div className="mt-4 flex items-center gap-3 relative z-10">
                 <button
                     onClick={onHelp}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#0c081d]/85 hover:bg-[#140e2e] text-cyan-200 text-xs font-bold rounded-lg border border-cyan-500/40 hover:border-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 backdrop-blur-sm shadow-lg"
+                    onMouseEnter={() => setFocusedIndex(1)}
+                    className={`flex items-center gap-2 px-5 py-2.5 bg-[#0c081d]/85 hover:bg-[#140e2e] text-cyan-200 text-xs font-bold rounded-lg border border-cyan-500/40 hover:border-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 backdrop-blur-sm shadow-lg ${
+                        focusedIndex === 1 ? 'border-cyan-300 ring-2 ring-cyan-400 scale-105' : ''
+                    }`}
                 >
                     <HelpCircle size={16} className="text-cyan-400" />
                     <span className="tracking-wider font-hud">DATABASE & HELP</span>
@@ -85,7 +138,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onHelp, gamepadConn
 
                 <button
                     onClick={() => setShowHallOfFame(true)}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#0c081d]/85 hover:bg-[#140e2e] text-amber-200 text-xs font-bold rounded-lg border border-amber-500/40 hover:border-amber-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 backdrop-blur-sm shadow-lg"
+                    onMouseEnter={() => setFocusedIndex(2)}
+                    className={`flex items-center gap-2 px-5 py-2.5 bg-[#0c081d]/85 hover:bg-[#140e2e] text-amber-200 text-xs font-bold rounded-lg border border-amber-500/40 hover:border-amber-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 backdrop-blur-sm shadow-lg ${
+                        focusedIndex === 2 ? 'border-amber-300 ring-2 ring-amber-400 scale-105' : ''
+                    }`}
                 >
                     <Trophy size={16} className="text-amber-400" />
                     <span className="tracking-wider font-hud">HALL OF FAME</span>
@@ -163,9 +219,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onHelp, gamepadConn
             </div>
 
             {gamepadConnected && (
-                <div className="absolute bottom-6 right-6 flex items-center gap-2 text-emerald-400 bg-emerald-950/80 px-4 py-2 rounded-xl border border-emerald-500/40 shadow-[0_0_15px_rgba(52,211,153,0.3)]">
-                    <Gamepad2 size={18} className="animate-pulse" />
-                    <span className="text-[11px] font-mono font-bold tracking-wider">CONTROLLER CONNECTED</span>
+                <div className="absolute bottom-6 right-6 z-20 flex flex-col items-end gap-1 text-emerald-400 bg-emerald-950/80 px-4 py-2 rounded-xl border border-emerald-500/40 shadow-[0_0_15px_rgba(52,211,153,0.3)]">
+                    <div className="flex items-center gap-2">
+                        <Gamepad2 size={18} className="animate-pulse" />
+                        <span className="text-[11px] font-mono font-bold tracking-wider">
+                            {getControllerLabel(gamepadModel)}
+                        </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-emerald-300/80 tracking-wider">
+                        ✕ Start
+                    </span>
                 </div>
             )}
         </div>
