@@ -3,6 +3,7 @@ import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
 import {
     CANVAS_WIDTH,
+    CANVAS_HEIGHT,
     getEnemyBulletSpeedMultiplier,
     getEnemyFireCooldownMultiplier
 } from '../../constants';
@@ -23,7 +24,7 @@ export class JellyfishAlien extends AlienEntity {
         this.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - this.width, this.pos.x));
 
         this.fireCooldown = (this.fireCooldown ?? 165) - 1;
-        if (this.fireCooldown <= 0 && this.pos.y > 0 && this.pos.y < 480) {
+        if (this.fireCooldown <= 0 && this.pos.y > 0 && this.pos.y < CANVAS_HEIGHT - 120) {
             this.fireCooldown = Math.round(165 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
             ctx.bullets.push({
                 id: nextEntityId(),

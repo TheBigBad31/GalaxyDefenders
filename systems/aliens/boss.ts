@@ -1,6 +1,6 @@
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
-import { COLORS, getEnemyBulletSpeedMultiplier } from '../../constants';
+import { CANVAS_WIDTH, COLORS, getEnemyBulletSpeedMultiplier } from '../../constants';
 import { AlienEntity } from './entity';
 import { checkBossPhaseTransition } from './bossPhase';
 import { isModuleActive } from './bossModules';
@@ -38,7 +38,7 @@ export class BossAlien extends AlienEntity {
         if (vx > maxSpeed) vx = maxSpeed;
         if (vx < -maxSpeed) vx = -maxSpeed;
         this.vx = vx;
-        this.pos.x += vx;
+        this.pos.x = Math.max(12, Math.min(CANVAS_WIDTH - this.width - 12, this.pos.x + vx));
 
         this.pos.y = Math.min(50, this.pos.y + 0.5);
 

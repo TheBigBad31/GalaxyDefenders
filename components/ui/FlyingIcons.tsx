@@ -16,11 +16,7 @@ export const FlyingIcons: React.FC<{ items: FlyingPowerUp[] }> = ({ items }) => 
             {items.map(p => (
                 <div
                     key={p.id}
-                    className="fixed pointer-events-none z-50 transition-all duration-500 ease-in-out"
-                    style={{
-                        left: 0, top: 0,
-                        transform: `translate(${p.targetX}px, ${p.targetY}px) scale(0.5)`,
-                    }}
+                    className="fixed left-0 top-0 pointer-events-none z-50"
                 >
                     <style>{`
                 @keyframes fly-${p.id} {

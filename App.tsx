@@ -36,6 +36,7 @@ const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<UserProfile>(() => authService.getCurrentUser());
   
   const gameCanvasRef = useRef<GameCanvasRef>(null);
+  const flyingIdRef = useRef<number>(0);
   
   // Player Stats for Equipment Panel
   const [playerStats, setPlayerStats] = useState<PlayerStats>({
@@ -129,10 +130,11 @@ const App: React.FC = () => {
           targetY = rect.top + rect.height / 2;
       }
 
+      const id = ++flyingIdRef.current;
       setFlyingPowerUps(prev => [
           ...prev, 
           {
-              id: Date.now(),
+              id,
               startX,
               startY,
               targetX,
@@ -141,7 +143,7 @@ const App: React.FC = () => {
               icon: <Zap size={20} fill={color} />
           }
       ]);
-      setTimeout(() => setFlyingPowerUps(prev => prev.slice(1)), 600);
+      setTimeout(() => setFlyingPowerUps(prev => prev.filter(item => item.id !== id)), 600);
   };
 
   const handleShipSelect = (ship: ShipConfig) => {
@@ -172,11 +174,11 @@ const App: React.FC = () => {
     <div className="min-h-screen lg:h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-2 lg:p-3 font-mono overflow-x-hidden lg:overflow-hidden">
       
       {/* Main Game Layout */}
-      <div className="flex flex-col lg:flex-row gap-3 items-center lg:items-stretch justify-center relative max-w-full lg:h-[calc(100vh-1.5rem)]">
+      <div className="flex flex-col lg:flex-row gap-3 items-center lg:items-stretch justify-center relative max-w-full">
         
         {/* Game Container Wrapper */}
         <div
-            className="relative z-10 border border-gray-800 rounded-xl overflow-hidden shadow-2xl w-full max-w-[1000px] lg:w-auto lg:h-full max-h-[calc(100vh-1.5rem)]"
+            className="relative z-10 border border-gray-800 rounded-xl overflow-hidden shadow-2xl w-full max-w-[1000px] lg:max-w-none lg:w-[min(calc(100vw-306px),calc((100vh-1.5rem)*1000/820))] max-h-[calc(100vh-1.5rem)]"
             style={{ aspectRatio: `${CANVAS_WIDTH} / ${CANVAS_HEIGHT}` }}
         >
             {/* BOSS BAR OVERLAY (Top inside Canvas, zero layout shift) */}
