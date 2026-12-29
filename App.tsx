@@ -327,6 +327,8 @@ const App: React.FC = () => {
             onOpenHelp={() => setShowHelp(true)}
             user={currentUser}
             shipId={selectedShip.id}
+            gamepadConnected={gamepadConnected}
+            gamepadModel={gamepadModel}
         />
 
       </div>
