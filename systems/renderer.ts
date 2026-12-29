@@ -445,20 +445,26 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.beginPath(); ctx.arc(-2, -2, 3, 0, Math.PI * 2); ctx.fill();
             break;
         case 'ENEMY_NORMAL':
-            drawGlow(ctx, '#4ade80', cx, cy, b.width * 1.1, 0.45);
+            drawGlow(ctx, '#4ade80', cx, cy, b.width * 1.45, 0.65);
             drawCachedSprite(ctx, cache, 'BULLET_NORMAL', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, b.width * 0.28), 0, Math.PI * 2); ctx.fill();
             break;
         case 'ENEMY_FAST':
-            drawGlow(ctx, '#e879f9', cx, cy, b.width * 1.2, 0.5);
+            drawGlow(ctx, '#e879f9', cx, cy, b.width * 1.5, 0.72);
             drawCachedSprite(ctx, cache, 'BULLET_FAST', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, b.width * 0.28), 0, Math.PI * 2); ctx.fill();
             break;
         case 'ENEMY_HEAVY':
-            drawGlow(ctx, '#fbbf24', cx, cy, b.width * 1.2, 0.55);
+            drawGlow(ctx, '#fbbf24', cx, cy, b.width * 1.5, 0.75);
             drawCachedSprite(ctx, cache, 'BULLET_HEAVY', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.2, b.width * 0.30), 0, Math.PI * 2); ctx.fill();
             break;
         case 'BOSS': {
             const r = b.width / 2;
-            drawGlow(ctx, '#ef4444', cx, cy, b.width * 1.25, 0.7);
+            drawGlow(ctx, '#ef4444', cx, cy, b.width * 1.45, 0.8);
             ctx.fillStyle = '#991b1b';
             ctx.beginPath();
             ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -472,21 +478,27 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(2, r * 0.48), 0, Math.PI * 2);
+            ctx.arc(cx, cy, Math.max(2.2, r * 0.52), 0, Math.PI * 2);
             ctx.fill();
             break;
         }
         case 'ENEMY_SNIPER':
-            drawGlow(ctx, '#f43f5e', cx, cy, b.width * 1.2, 0.6);
+            drawGlow(ctx, '#f43f5e', cx, cy, b.width * 1.6, 0.78);
             drawCachedSprite(ctx, cache, 'BULLET_SNIPER', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 1, b.pos.y + 2, 2, Math.max(4, b.height - 4));
             break;
         case 'ENEMY_DESTRUCTIBLE':
-            drawGlow(ctx, '#f97316', cx, cy, b.width * 1.1, 0.5);
+            drawGlow(ctx, '#f97316', cx, cy, b.width * 1.4, 0.68);
             drawCachedSprite(ctx, cache, 'BULLET_DESTRUCTIBLE', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
             break;
         case 'ENEMY_GALAXY':
-            drawGlow(ctx, '#0ea5e9', cx, cy, b.width * 1.2, 0.55);
+            drawGlow(ctx, '#0ea5e9', cx, cy, b.width * 1.45, 0.72);
             drawCachedSprite(ctx, cache, 'BULLET_GALAXY', b.pos.x, b.pos.y, b.width, b.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
             break;
         case 'ENEMY_POD': {
             const podWarning = b.lifeTime !== undefined && b.lifeTime <= 20;
@@ -909,12 +921,16 @@ const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: numb
     const alienCx = alien.pos.x + alien.width / 2;
     const alienCy = alien.pos.y + alien.height / 2;
     const isSupreme = alien.type === AlienType.SUPREME_ARTILLERY || alien.type === AlienType.SUPREME_MOTHERSHIP;
+    const baseRadius = Math.max(alien.width, alien.height);
     if (isSupreme) {
         const auraColor = alien.type === AlienType.SUPREME_MOTHERSHIP ? '#a855f7' : '#f43f5e';
-        const auraPulse = 0.65 + Math.sin(gameTime * 0.12) * 0.2;
-        drawGlow(ctx, auraColor, alienCx, alienCy, Math.max(alien.width, alien.height) * 0.85, auraPulse);
+        const auraPulse = 0.65 + Math.sin(gameTime * 0.12) * 0.18;
+        drawGlow(ctx, auraColor, alienCx, alienCy, baseRadius * 0.88, auraPulse);
+        drawGlow(ctx, '#cbd5e1', alienCx, alienCy, baseRadius * 0.62, 0.20);
     } else {
-        drawGlow(ctx, alien.color, alienCx, alienCy, Math.max(alien.width, alien.height) * 0.65, 0.35);
+        // Subtle rim-light + color separation halo (ART_BIBLE Level 2: keeps dark hulls readable against space)
+        drawGlow(ctx, alien.color, alienCx, alienCy, baseRadius * 0.72, 0.44);
+        drawGlow(ctx, '#cbd5e1', alienCx, alienCy, baseRadius * 0.58, 0.18);
     }
     
     let spriteKey = alien.type.toString();

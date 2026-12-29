@@ -12,6 +12,8 @@ import {
     GUNNER_SIZE, 
     ELITE_SIZE, 
     KAMIKAZE_SIZE, 
+    SUPREME_ARTILLERY_SIZE,
+    SUPREME_MOTHERSHIP_SIZE,
     BOSS_SIZE,
     UFO_SIZE,
     getScaledEnemyHp,
@@ -48,8 +50,8 @@ export const createAlien = (
     let h = ALIEN_SIZE.height;
     if (type === AlienType.BOSS) { w = BOSS_SIZE.width; h = BOSS_SIZE.height; }
     else if (type === AlienType.UFO) { w = UFO_SIZE.width; h = UFO_SIZE.height; }
-    else if (type === AlienType.SUPREME_MOTHERSHIP) { w = 120; h = 70; }
-    else if (type === AlienType.SUPREME_ARTILLERY) { w = 100; h = 80; }
+    else if (type === AlienType.SUPREME_MOTHERSHIP) { w = SUPREME_MOTHERSHIP_SIZE.width; h = SUPREME_MOTHERSHIP_SIZE.height; }
+    else if (type === AlienType.SUPREME_ARTILLERY) { w = SUPREME_ARTILLERY_SIZE.width; h = SUPREME_ARTILLERY_SIZE.height; }
     else if (type === AlienType.MOTHERSHIP) { w = MOTHERSHIP_SIZE.width; h = MOTHERSHIP_SIZE.height; }
     else if (type === AlienType.MINI_DREADNOUGHT) { w = MINI_DREADNOUGHT_SIZE.width; h = MINI_DREADNOUGHT_SIZE.height; }
     else if (type === AlienType.ARTILLERY) { w = ARTILLERY_SIZE.width; h = ARTILLERY_SIZE.height; }

@@ -10,10 +10,24 @@ import {
 } from '../../types';
 import {
     ALIEN_CONFIGS,
+    ALIEN_SIZE,
+    ARTILLERY_SIZE,
+    BEAM_CORVETTE_SIZE,
+    BOSS_SIZE,
     COLORS,
+    ELITE_SIZE,
+    GUNNER_SIZE,
+    INTERCEPTOR_SIZE,
     MAX_WEAPON_LEVEL,
+    MINI_DREADNOUGHT_SIZE,
+    MINELAYER_SIZE,
+    MOTHERSHIP_SIZE,
     OVERCAP_HP_BONUS,
     OVERCAP_SCORE_BONUS,
+    PLAYER_BALANCE,
+    SUPREME_ARTILLERY_SIZE,
+    SUPREME_MOTHERSHIP_SIZE,
+    WAVE_CONFIG,
     WEAPON_BALANCE,
     getEnemyBulletSpeedMultiplier,
     getEnemyFireCooldownMultiplier,
@@ -26,6 +40,10 @@ import {
 import { SHIPS } from '../../constants/ships';
 import { spawnWaveEnemies, getBossTypeForLevel } from '../spawning/waveManager';
 import { spawnPhalanx } from '../formations/phalanx';
+import { spawnStrikeWing } from '../formations/strikeWing';
+import { spawnHeavyEscort } from '../formations/heavyEscort';
+import { spawnPincer } from '../formations/pincer';
+import { createAlien } from '../formations/utils';
 import { AlienFactory } from '../aliens/factory';
 import { AlienEntity } from '../aliens/entity';
 import { KAMIKAZE_DASH_SPEED, KAMIKAZE_TELEGRAPH_FRAMES } from '../aliens/kamikaze';
@@ -110,10 +128,11 @@ describe('Section A — Scaling Curves & Wave Progression (W1–W15)', () => {
         expect(getEnemyFireCooldownMultiplier(1)).toBe(1.0);
         expect(getEnemyFireCooldownMultiplier(20)).toBe(0.60);
 
-        // Wave interval & freeze threshold
-        expect(getWaveInterval(1)).toBe(600);
-        expect(getWaveInterval(2)).toBe(565);
-        expect(getWaveInterval(30)).toBe(120);
+        // Wave interval & freeze threshold (Raiden arcade tempo)
+        expect(getWaveInterval(1)).toBe(270);
+        expect(getWaveInterval(2)).toBe(245);
+        expect(getWaveInterval(30)).toBe(90);
+        expect(WAVE_CONFIG.emptyClearInterval).toBe(45);
         expect(getWaveFreezeThreshold(1)).toBe(16);
         expect(getWaveFreezeThreshold(3)).toBe(20);
     });
@@ -523,5 +542,112 @@ describe('Section D — Weapon Caps, DPS Balance & 6 Player Ships', () => {
         for (const pod of pods) {
             expect(pod.lifeTime).toBeGreaterThan(0);
         }
+    });
+});
+
+describe('Section E — Raiden Enemy Scaling, Fair-Play Hitboxes & Dynamic Formations', () => {
+    it('scales enemy dimensions to Raiden proportions across all ship tiers', () => {
+        // Small fighters (~54-62px)
+        expect(ALIEN_SIZE.width).toBeGreaterThanOrEqual(54);
+        expect(ALIEN_SIZE.width).toBeLessThanOrEqual(62);
+        expect(INTERCEPTOR_SIZE.width).toBeGreaterThanOrEqual(56);
+
+        // Medium (~68-84px)
+        expect(MINELAYER_SIZE.width).toBeGreaterThanOrEqual(68);
+        expect(GUNNER_SIZE.width).toBeGreaterThanOrEqual(68);
+        expect(BEAM_CORVETTE_SIZE.width).toBeGreaterThanOrEqual(68);
+
+        // Heavy (~88-104px)
+        expect(ELITE_SIZE.width).toBeGreaterThanOrEqual(88);
+        expect(ARTILLERY_SIZE.width).toBeGreaterThanOrEqual(88);
+
+        // Mini-boss / Mothership (~115-140px)
+        expect(MINI_DREADNOUGHT_SIZE.width).toBeGreaterThanOrEqual(115);
+        expect(MOTHERSHIP_SIZE.width).toBeGreaterThanOrEqual(115);
+
+        // Bosses (~190-240px)
+        expect(SUPREME_ARTILLERY_SIZE.width).toBeGreaterThanOrEqual(190);
+        expect(SUPREME_MOTHERSHIP_SIZE.width).toBeGreaterThanOrEqual(190);
+        expect(BOSS_SIZE.width).toBeGreaterThanOrEqual(190);
+        expect(BOSS_SIZE.width).toBeLessThanOrEqual(240);
+
+        // Boss modules stay within scaled boss hull bounds
+        for (const bossType of [AlienType.BOSS, AlienType.SUPREME_MOTHERSHIP, AlienType.SUPREME_ARTILLERY, AlienType.MOTHERSHIP, AlienType.ARTILLERY]) {
+            const boss = createAlien(bossType, 300, 60, 'scale-check', 1);
+            for (const mod of boss.modules || []) {
+                expect(mod.offsetX).toBeGreaterThanOrEqual(0);
+                expect(mod.offsetY).toBeGreaterThanOrEqual(0);
+                expect(mod.offsetX + mod.width).toBeLessThanOrEqual(boss.width);
+                expect(mod.offsetY + mod.height).toBeLessThanOrEqual(boss.height);
+            }
+        }
+    });
+
+    it('keeps fair-play hitboxes strictly smaller than sprites for player and enemies', () => {
+        const player = makePlayer({ width: 64, height: 64 });
+        const pBox = getHitbox(player);
+        expect(pBox.width).toBeLessThan(player.width);
+        expect(pBox.height).toBeLessThan(player.height);
+
+        for (const type of [AlienType.SCOUT, AlienType.GUNNER, AlienType.ELITE, AlienType.BOSS]) {
+            const alien = createAlien(type, 200, 100, 'hb-test', 1);
+            const aBox = getHitbox(alien);
+            expect(aBox.width).toBeLessThan(alien.width);
+            expect(aBox.height).toBeLessThan(alien.height);
+        }
+    });
+
+    it('spawns StrikeWing, Phalanx, HeavyEscort and Pincer formations without initial sprite overlap', () => {
+        const checkNoOverlap = (squad: Alien[]) => {
+            for (let i = 0; i < squad.length; i++) {
+                for (let j = i + 1; j < squad.length; j++) {
+                    const a = squad[i];
+                    const b = squad[j];
+                    const overlaps =
+                        a.pos.x < b.pos.x + b.width &&
+                        a.pos.x + a.width > b.pos.x &&
+                        a.pos.y < b.pos.y + b.height &&
+                        a.pos.y + a.height > b.pos.y;
+                    expect(overlaps).toBe(false);
+                }
+            }
+        };
+
+        checkNoOverlap(spawnStrikeWing(1, 0, AlienType.ASSAULT));
+        checkNoOverlap(spawnPhalanx(1, 0, { frontType: AlienType.FIGHTER, backType: AlienType.SNIPER, frontCols: 4, backCols: 2 }));
+        checkNoOverlap(spawnHeavyEscort(2, 0, { forcedHeavyType: AlienType.MOTHERSHIP, guards: [AlienType.FIGHTER, AlienType.FIGHTER] }));
+        checkNoOverlap(spawnPincer(1, 0, { pool: [AlienType.FIGHTER], perSide: 3 }));
+    });
+
+    it('delivers Raiden movement dynamics: responsive player speed, curved SWOOP banking and multi-squad Wave 1', () => {
+        expect(PLAYER_BALANCE.SPEED).toBeGreaterThanOrEqual(5.0);
+
+        const wave1 = spawnWaveEnemies(1, 1);
+        expect(wave1.length).toBeGreaterThanOrEqual(8);
+
+        const swooper = createAlien(AlienType.FIGHTER, 120, 60, 'swoop-test', 1, {
+            movementType: MovementType.SWOOP,
+            startX: 120,
+            lockedVector: { x: 1.5, y: 0 }
+        }) as AlienEntity;
+        const startX = swooper.pos.x;
+        const startY = swooper.pos.y;
+        const ctx = {
+            gameTime: 25,
+            currentLevel: 1,
+            player: makePlayer(),
+            aliens: [swooper],
+            bullets: [],
+            particles: [],
+            playSound: vi.fn(),
+            createExplosion: vi.fn()
+        };
+        for (let f = 0; f < 20; f++) {
+            ctx.gameTime = f;
+            swooper.update(ctx);
+        }
+        expect(swooper.pos.y).toBeGreaterThan(startY + 15);
+        expect(Math.abs(swooper.pos.x - startX)).toBeGreaterThan(20);
+        expect(swooper.vx).not.toBe(0);
     });
 });

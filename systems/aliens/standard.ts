@@ -15,23 +15,44 @@ import { AlienEntity } from './entity';
 
 // Utility helper reused within class
 const applyMovement = (alien: AlienEntity, gameTime: number) => {
-    let bottomLimit = CANVAS_HEIGHT - 100;
-    if (alien.type === AlienType.REFLECTOR) bottomLimit = CANVAS_HEIGHT / 2;
-    const topLimit = 50;
+    let bottomLimit = CANVAS_HEIGHT - 120;
+    if (alien.type === AlienType.REFLECTOR) bottomLimit = CANVAS_HEIGHT * 0.55;
+    const topLimit = 45;
+    const minX = 12;
+    const maxX = Math.max(minX, CANVAS_WIDTH - alien.width - 12);
 
-    const t = (gameTime + alien.timeOffset) * 0.02;
+    const prevX = alien.pos.x;
+    const t = (gameTime + alien.timeOffset) * 0.032;
 
     if (alien.movementType === MovementType.SINE) {
-        alien.pos.x = alien.startX + Math.sin(t) * 50;
+        alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t) * 105));
         alien.pos.y += alien.vy;
+        alien.vx = alien.pos.x - prevX;
     } else if (alien.movementType === MovementType.ZIGZAG) {
-        alien.pos.x = alien.startX + Math.sin(t * 2) * 30;
+        alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t * 1.5) * 90));
         alien.pos.y += alien.vy;
+        alien.vx = alien.pos.x - prevX;
     } else if (alien.movementType === MovementType.SWOOP) {
-        const swoopT = (gameTime + alien.timeOffset) * 0.015;
-        alien.pos.x = alien.startX + Math.sin(swoopT) * 30;
-        alien.pos.y += Math.cos(swoopT * 2) * 0.5 + alien.vy;
+        const swoopT = (gameTime + alien.timeOffset) * 0.030;
+        // Drift startX gently toward center for flank swoops while curving dynamically
+        const drift = alien.lockedVector?.x ?? 0;
+        if (drift !== 0) {
+            alien.startX = Math.max(minX + 60, Math.min(maxX - 60, alien.startX + drift));
+        }
+        alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(swoopT) * 135));
+        alien.pos.y += alien.vy + Math.cos(swoopT * 1.6) * 0.65;
+        alien.vx = alien.pos.x - prevX;
     } else if (alien.movementType === MovementType.STRAIGHT) {
+        if (alien.vx) {
+            alien.pos.x += alien.vx;
+            if (alien.pos.x < minX) {
+                alien.pos.x = minX;
+                alien.vx = Math.abs(alien.vx);
+            } else if (alien.pos.x > maxX) {
+                alien.pos.x = maxX;
+                alien.vx = -Math.abs(alien.vx);
+            }
+        }
         alien.pos.y += alien.vy;
     }
 
@@ -71,26 +92,36 @@ export class StandardAlien extends AlienEntity {
     }
 
     private updateStrafer(ctx: AlienUpdateContext) {
-        this.pos.x += this.vx || 0;
+        const vx = this.vx || 4.2;
+        this.pos.x += vx;
         if (this.baseY !== undefined) {
-            this.pos.y = this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.05) * 60;
+            this.baseY += 0.35;
+            this.pos.y = this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.055) * 70;
         }
-        const buffer = 100;
-        if (this.vx! > 0 && this.pos.x > CANVAS_WIDTH + buffer) {
-            this.returnTimer = 120;
-            this.vx = -Math.abs(this.vx!);
+        const buffer = 110;
+        if (vx > 0 && this.pos.x > CANVAS_WIDTH + buffer) {
+            if ((this.baseY ?? 0) > CANVAS_HEIGHT * 0.65) {
+                this.active = false;
+                return;
+            }
+            this.returnTimer = 75;
+            this.vx = -Math.abs(vx);
             this.hasFired = false;
-        } else if (this.vx! < 0 && this.pos.x < -this.width - buffer) {
-            this.returnTimer = 120;
-            this.vx = Math.abs(this.vx!);
+        } else if (vx < 0 && this.pos.x < -this.width - buffer) {
+            if ((this.baseY ?? 0) > CANVAS_HEIGHT * 0.65) {
+                this.active = false;
+                return;
+            }
+            this.returnTimer = 75;
+            this.vx = Math.abs(vx);
             this.hasFired = false;
         }
-        if (!this.hasFired) {
-            const centerScreenX = CANVAS_WIDTH / 2;
+        if (!this.hasFired && this.pos.y > 0 && this.pos.y < CANVAS_HEIGHT - 120) {
+            const fireX = vx > 0 ? CANVAS_WIDTH * 0.38 : CANVAS_WIDTH * 0.62;
             const alienCenterX = this.pos.x + this.width / 2;
-            if (Math.abs(alienCenterX - centerScreenX) < Math.abs(this.vx || 5)) {
+            if (Math.abs(alienCenterX - fireX) < Math.abs(vx) * 1.5) {
                 this.hasFired = true;
-                const speed = 3.2 * getEnemyBulletSpeedMultiplier(ctx.currentLevel);
+                const speed = 3.6 * getEnemyBulletSpeedMultiplier(ctx.currentLevel);
                 ctx.bullets.push({
                     id: nextEntityId(),
                     pos: { x: alienCenterX - BULLET_SIZE.width / 2, y: this.pos.y + this.height },

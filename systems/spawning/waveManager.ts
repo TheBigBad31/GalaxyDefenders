@@ -20,15 +20,16 @@ const spawnSupportUnits = (
     squadIndex: number
 ): Alien[] => {
     const squadId = `support-${Date.now()}-${squadIndex}`;
-    const gap = 140;
+    const gap = 170;
     const startX = CANVAS_WIDTH / 2 - ((types.length - 1) * gap) / 2;
-    return types.map((type, idx) =>
-        createAlien(type, Math.max(50, Math.min(CANVAS_WIDTH - 90, startX + idx * gap)), -120 - squadIndex * 80, squadId, level, {
+    return types.map((type, idx) => {
+        const sx = Math.max(50, Math.min(CANVAS_WIDTH - 120, startX + idx * gap));
+        return createAlien(type, sx, -120 - squadIndex * 90, squadId, level, {
             movementType: MovementType.SINE,
-            startX: Math.max(50, Math.min(CANVAS_WIDTH - 90, startX + idx * gap)),
+            startX: sx,
             timeOffset: idx * 30
-        }, wave)
-    );
+        }, wave);
+    });
 };
 
 export const getBossTypeForLevel = (level: number): AlienType => {
@@ -63,16 +64,19 @@ export const spawnWaveEnemies = (currentLevel: number, currentWave: number): Ali
 
     // --- PROGRESSIVE WAVE TABLE (Section A.3: L1 -> L2 -> L3 -> L4+) ---
     if (L === 1) {
-        // Sector 1 — Initiation (basic -> medium, no post-boss variants)
+        // Sector 1 — Initiation (Raiden arcade tempo from Wave 1, basic -> medium, no post-boss variants)
         switch (W) {
             case 1:
                 allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT], count: 5, wave: W }));
+                allEnemies.push(...spawnPincer(L, 1, { pool: [AlienType.SCOUT], perSide: 2, wave: W }));
                 break;
             case 2:
-                allEnemies.push(...spawnSwarm(L, 0, { pool: [AlienType.SCOUT], count: 6, wave: W }));
+                allEnemies.push(...spawnStrikeWing(L, 0, AlienType.FIGHTER, { innerWingType: AlienType.SCOUT, outerWingType: AlienType.SCOUT, wave: W }));
+                allEnemies.push(...spawnSwarm(L, 1, { pool: [AlienType.SCOUT], count: 4, wave: W }));
                 break;
             case 3:
                 allEnemies.push(...spawnPincer(L, 0, { pool: [AlienType.FIGHTER], perSide: 3, wave: W }));
+                allEnemies.push(...spawnSwarm(L, 1, { pool: [AlienType.SCOUT], count: 4, wave: W }));
                 break;
             case 4:
                 allEnemies.push(...spawnPhalanx(L, 0, { frontType: AlienType.FIGHTER, backType: AlienType.SCOUT, frontCols: 4, backCols: 2, wave: W }));

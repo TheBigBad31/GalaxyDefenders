@@ -13,8 +13,8 @@ export interface HeavyEscortOptions {
 export const spawnHeavyEscort = (level: number, squadIndex: number, opts: HeavyEscortOptions = {}): Alien[] => {
     const squad: Alien[] = [];
     const squadId = `escort-${Date.now()}-${squadIndex}`;
-    const startY = -200 - (squadIndex * 200);
-    const centerX = Math.random() * (CANVAS_WIDTH - 300) + 150;
+    const startY = -180 - (squadIndex * 200);
+    const centerX = Math.random() * (CANVAS_WIDTH - 480) + 240;
     const wave = opts.wave ?? 1;
 
     // Post-boss unlock progression:
@@ -58,13 +58,14 @@ export const spawnHeavyEscort = (level: number, squadIndex: number, opts: HeavyE
 
     for (let i = 0; i < guardList.length; i++) {
         const xDir = i % 2 === 0 ? -1 : 1;
-        const xOffset = (heavy.width / 2 + 44 + Math.floor(i / 2) * 44) * xDir;
-        const yOffset = 20;
+        const xOffset = (heavy.width / 2 + 64 + Math.floor(i / 2) * 74) * xDir;
+        const yOffset = 36;
         const gType = guardList[i];
+        const guardX = Math.max(30, Math.min(CANVAS_WIDTH - 100, centerX + xOffset));
 
-        squad.push(createAlien(gType, centerX + xOffset, startY + yOffset, squadId, level, {
+        squad.push(createAlien(gType, guardX, startY + yOffset, squadId, level, {
             movementType: MovementType.SINE,
-            startX: centerX + xOffset,
+            startX: guardX,
             timeOffset: i * 20
         }, wave));
     }

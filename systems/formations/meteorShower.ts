@@ -25,13 +25,15 @@ export const spawnMeteorShower = (level: number, squadIndex: number, opts: Meteo
 
     for (let i = 0; i < count; i++) {
         const unitType = pool[i % pool.length];
-        const x = Math.random() * (CANVAS_WIDTH - ALIEN_SIZE.width);
-        const y = -100 - (Math.random() * 500) - (squadIndex * 250);
-        const speedVar = (1.5 + Math.random() * 1.6) * speedMult;
+        const x = 30 + Math.random() * (CANVAS_WIDTH - ALIEN_SIZE.width - 60);
+        const y = -90 - (i * 64) - (Math.random() * 140) - (squadIndex * 220);
+        const speedVar = (2.4 + Math.random() * 1.8) * speedMult;
+        const diagonalVx = unitType === AlienType.KAMIKAZE ? 0 : (Math.random() - 0.5) * 1.8;
 
         squad.push(createAlien(unitType, x, y, squadId, level, {
             movementType: unitType === AlienType.KAMIKAZE ? MovementType.HOMING : MovementType.STRAIGHT,
             phase: unitType === AlienType.KAMIKAZE ? 'TRACKING' : undefined,
+            vx: diagonalVx,
             vy: speedVar,
             hp: 1,
             maxHp: 1,

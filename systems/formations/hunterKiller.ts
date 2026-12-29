@@ -20,13 +20,13 @@ export const spawnHunterKiller = (level: number, squadIndex: number, opts: Hunte
         () => (level >= 2 ? AlienType.GUNNER : AlienType.ASSAULT)
     );
 
-    const gap = 120;
+    const gap = 150;
     const startXCenter = CANVAS_WIDTH / 2;
-    const vy = 0.75 * getEnemySpeedMultiplier(level);
+    const vy = 1.25 * getEnemySpeedMultiplier(level);
 
     for (let i = 0; i < unitList.length; i++) {
         const xOffset = (i - (unitList.length - 1) / 2) * gap;
-        const x = Math.max(40, Math.min(CANVAS_WIDTH - 80, startXCenter + xOffset));
+        const x = Math.max(40, Math.min(CANVAS_WIDTH - 120, startXCenter + xOffset));
 
         squad.push(createAlien(unitList[i], x, startY, squadId, level, {
             movementType: MovementType.TRACKING,
