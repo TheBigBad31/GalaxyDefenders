@@ -14,6 +14,8 @@ import {
     ARTILLERY_SIZE,
     BEAM_CORVETTE_SIZE,
     BOSS_SIZE,
+    CANVAS_HEIGHT,
+    CANVAS_WIDTH,
     COLORS,
     ELITE_SIZE,
     GUNNER_SIZE,
@@ -649,5 +651,60 @@ describe('Section E — Raiden Enemy Scaling, Fair-Play Hitboxes & Dynamic Forma
         expect(swooper.pos.y).toBeGreaterThan(startY + 15);
         expect(Math.abs(swooper.pos.x - startX)).toBeGreaterThan(20);
         expect(swooper.vx).not.toBe(0);
+    });
+
+    it('clamps scaled Boss horizontally inside CANVAS_WIDTH when player hugs edges', () => {
+        const boss = createAlien(AlienType.BOSS, 12, 50, 'boss-clamp', 1) as AlienEntity;
+        const leftPlayer = makePlayer({ pos: { x: 0, y: CANVAS_HEIGHT - 100 } });
+        const ctx = {
+            gameTime: 1,
+            currentLevel: 1,
+            player: leftPlayer,
+            aliens: [boss],
+            bullets: [],
+            particles: [],
+            playSound: vi.fn(),
+            createExplosion: vi.fn()
+        };
+        for (let f = 0; f < 30; f++) {
+            ctx.gameTime = f + 1;
+            boss.update(ctx);
+        }
+        expect(boss.pos.x).toBeGreaterThanOrEqual(12);
+
+        boss.pos.x = CANVAS_WIDTH - boss.width - 12;
+        ctx.player = makePlayer({ pos: { x: CANVAS_WIDTH - 64, y: CANVAS_HEIGHT - 100 } });
+        for (let f = 0; f < 30; f++) {
+            ctx.gameTime = f + 31;
+            boss.update(ctx);
+        }
+        expect(boss.pos.x + boss.width).toBeLessThanOrEqual(CANVAS_WIDTH - 12);
+    });
+
+    it('allows Jellyfish to fire across the full 820px arena up to CANVAS_HEIGHT - 120', () => {
+        const jelly = createAlien(AlienType.JELLYFISH, 300, 600, 'jelly-range', 1, {
+            fireCooldown: 1
+        }) as AlienEntity;
+        const bullets: Bullet[] = [];
+        jelly.update({
+            gameTime: 10,
+            currentLevel: 1,
+            player: makePlayer(),
+            aliens: [jelly],
+            bullets,
+            particles: [],
+            playSound: vi.fn(),
+            createExplosion: vi.fn()
+        });
+        expect(bullets.some(b => b.variant === 'ENEMY_POD')).toBe(true);
+    });
+
+    it('keeps queued squadrons descending from above y = -300 within the safe spawn ceiling', () => {
+        const deepSquad = spawnHeavyEscort(2, 1, { forcedHeavyType: AlienType.MOTHERSHIP });
+        expect(deepSquad.some(a => a.pos.y < -300)).toBe(true);
+        for (const a of deepSquad) {
+            expect(a.pos.y).toBeGreaterThan(-2000);
+            expect(a.vy).toBeGreaterThanOrEqual(0);
+        }
     });
 });

@@ -58,7 +58,7 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = CANVAS_WIDTH * dpr;
     canvas.height = CANVAS_HEIGHT * dpr;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }

@@ -44,7 +44,7 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect })
     }, [ships, selectedIndex, onSelect]);
 
     return (
-    <div className="absolute inset-0 bg-[#05020f]/95 z-20 flex flex-col items-center justify-center p-6 backdrop-blur-lg">
+    <div className="absolute inset-0 bg-[#05020f]/95 z-20 flex flex-col items-center justify-center p-4 lg:p-6 overflow-y-auto backdrop-blur-lg">
         <div className="text-center mb-5">
             <h2 className="font-display text-3xl md:text-4xl font-black mb-1 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300 tracking-[0.18em] drop-shadow-[0_0_16px_rgba(34,211,238,0.45)]">
                 SELECT YOUR SHIP

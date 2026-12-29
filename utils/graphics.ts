@@ -17,15 +17,18 @@ export const prewarmGlowSprites = (colors: string[]): void => {
     }
 };
 
-/** Pre-scale a sprite image/canvas to exact render dimensions and cache it. */
+/** Pre-scale a sprite image/canvas to exact render dimensions (HiDPI-aware, capped at source size) and cache it. */
 export const getScaledSprite = (
     key: string,
     source: HTMLCanvasElement | HTMLImageElement,
     targetW: number,
     targetH: number
 ): HTMLCanvasElement | HTMLImageElement => {
-    const w = Math.max(1, Math.round(targetW));
-    const h = Math.max(1, Math.round(targetH));
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const srcW = source instanceof HTMLImageElement ? (source.naturalWidth || targetW * dpr) : source.width;
+    const srcH = source instanceof HTMLImageElement ? (source.naturalHeight || targetH * dpr) : source.height;
+    const w = Math.max(1, Math.min(srcW, Math.round(targetW * dpr)));
+    const h = Math.max(1, Math.min(srcH, Math.round(targetH * dpr)));
     const cacheKey = `${key}_${w}x${h}`;
     if (SCALED_SPRITE_CACHE[cacheKey]) return SCALED_SPRITE_CACHE[cacheKey];
     if (typeof document === 'undefined') return source;

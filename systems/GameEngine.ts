@@ -782,7 +782,10 @@ export class GameEngine {
             }
             updateAlien(alien, aCtx);
             const isBoss = isSupremeBoss(alien.type);
-            const isOffScreen = alien.pos.y > CANVAS_HEIGHT + 200 || alien.pos.y < -300;
+            const isOffScreen =
+                alien.pos.y > CANVAS_HEIGHT + 200 ||
+                (alien.pos.y < -300 && alien.vy < 0) ||
+                alien.pos.y < -2000;
             const isLooper = alien.movementType === MovementType.CROSS_SCREEN || (alien.returnTimer && alien.returnTimer > 0);
             if (!isBoss && isOffScreen && !isLooper) alien.active = false;
         }

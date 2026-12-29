@@ -3,7 +3,7 @@ import { BossStatus } from '../../types';
 import { Shield, ShieldAlert } from 'lucide-react';
 
 export const BossBar: React.FC<{ status: BossStatus }> = ({ status }) => {
-    if (!status.active) return <div className="h-[44px] mb-2 w-full max-w-[800px] invisible"></div>;
+    if (!status.active) return <div className="h-[44px] mb-2 w-full invisible"></div>;
 
     const percent = Math.max(0, Math.min(100, (status.hp / status.maxHp) * 100));
     const phase = status.phase ?? (percent <= 30 ? 3 : percent <= 65 ? 2 : 1);
@@ -24,7 +24,7 @@ export const BossBar: React.FC<{ status: BossStatus }> = ({ status }) => {
         : 'bg-gradient-to-r from-red-800 via-red-500 to-amber-400';
 
     return (
-        <div className="w-full max-w-[800px] mb-2 animate-in fade-in slide-in-from-top-4 duration-500 h-[44px] z-30">
+        <div className="w-full mb-2 animate-in fade-in slide-in-from-top-4 duration-500 h-[44px] z-30">
             <div className="flex justify-between items-end mb-1 px-2 gap-2">
                 <div className={`font-display flex items-center gap-2 ${isPhase3 ? 'text-rose-300' : 'text-red-400'} font-black tracking-[0.18em] text-xs drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]`}>
                     <ShieldAlert size={16} className={isPhase3 ? 'animate-pulse text-white' : ''} />
