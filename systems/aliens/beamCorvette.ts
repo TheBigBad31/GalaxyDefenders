@@ -51,6 +51,11 @@ export class BeamCorvetteAlien extends AlienEntity {
                 playSound('SHIELD');
             }
         } else if (this.ufoState === 'CHARGE') {
+            if (!isAlienOnScreenForFire(this) || this.pathState?.phase === 'EXIT') {
+                this.ufoState = 'PATROL';
+                this.telegraphTimer = 0;
+                return;
+            }
             // Hold steady while charging vertical beam
             this.beamTimer = (this.beamTimer ?? CHARGE_DURATION) - 1;
             this.telegraphTimer = Math.max(0, this.beamTimer);

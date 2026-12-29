@@ -837,12 +837,12 @@ const renderBossModules = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime
 };
 
 const renderAlien = (ctx: CanvasRenderingContext2D, alien: Alien, gameTime: number, player: Player, cache: Record<string, HTMLCanvasElement>) => {
-    if (!alien.active) return;
+    if (!alien.active || alien.pathState?.phase === 'DELAY') return;
     
     ctx.save();
     
-    // Sniper Aim Laser Sight
-    if (alien.type === AlienType.SNIPER && alien.aimAngle !== undefined) {
+    // Sniper Aim Laser Sight (suppressed during off-screen EXIT retreat)
+    if (alien.type === AlienType.SNIPER && alien.aimAngle !== undefined && alien.pathState?.phase !== 'EXIT') {
         const startX = alien.pos.x + alien.width / 2;
         const startY = alien.pos.y + alien.height;
         const endX = startX + Math.cos(alien.aimAngle) * 1000;
@@ -1240,13 +1240,14 @@ export const computeTargetEnemyTilt = (alien: Alien): number => {
     const vy = alien.vy || 0;
     if (Math.abs(vx) < 0.05 && Math.abs(vy) < 0.05) return 0;
 
-    if (SEMI_HEAVY_TYPES.has(alien.type)) {
-        return Math.max(-0.06, Math.min(0.06, vx * 0.03));
+    // Enemy sprites face downward (+Y), so negative canvas rotation tilts the nose toward +X (right)
+    if (SEMI_HEAVY_TYPES.has(alien.type) || alien.pathState?.isAnchor) {
+        return Math.max(-0.06, Math.min(0.06, -vx * 0.03));
     }
 
     // Agile fighters/squadrons bank smoothly along their velocity vector (S-Curve, U-Turn, Loop, Scissors, Sweep)
     const maxTilt = vy < -0.5 ? 0.52 : 0.44;
-    const raw = Math.atan2(vx, Math.max(2.2, Math.abs(vy) + 1.5)) * 0.85;
+    const raw = -Math.atan2(vx, Math.max(2.2, Math.abs(vy) + 1.5)) * 0.85;
     return Math.max(-maxTilt, Math.min(maxTilt, raw));
 };
 
@@ -1271,8 +1272,11 @@ const TELEGRAPH_EDGE_BITS: Record<string, number> = {
     'top': 16,
 };
 
+// Reusable flat scratch buffer [edgeBit, x, y, ...] for zero-allocation telegraph deduplication
+const _drawnTelegraphs: number[] = [];
+
 const renderEntryTelegraphs = (ctx: CanvasRenderingContext2D, aliens: Alien[], gameTime: number) => {
-    let drawnEdges = 0;
+    _drawnTelegraphs.length = 0;
     for (let i = 0; i < aliens.length; i++) {
         const alien = aliens[i];
         if (!alien.active) continue;
@@ -1280,17 +1284,29 @@ const renderEntryTelegraphs = (ctx: CanvasRenderingContext2D, aliens: Alien[], g
         if (!t || t.timer <= 0) continue;
 
         const bit = TELEGRAPH_EDGE_BITS[t.edge] || 0;
-        if (bit !== 0 && (drawnEdges & bit) !== 0) continue;
-        drawnEdges |= bit;
+        const x = Math.max(28, Math.min(CANVAS_WIDTH - 28, t.x));
+        const y = Math.max(28, Math.min(CANVAS_HEIGHT - 28, t.y));
+
+        // Deduplicate stacked telegraphs on the same edge within 40px, while preserving distinct lanes (e.g. Sniper Battery)
+        let duplicate = false;
+        for (let j = 0; j < _drawnTelegraphs.length; j += 3) {
+            if (
+                _drawnTelegraphs[j] === bit &&
+                Math.abs(_drawnTelegraphs[j + 1] - x) < 40 &&
+                Math.abs(_drawnTelegraphs[j + 2] - y) < 40
+            ) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) continue;
+        _drawnTelegraphs.push(bit, x, y);
 
         const maxT = Math.max(1, t.maxTimer);
         const progress = 1 - Math.max(0, Math.min(1, t.timer / maxT));
         const blink = 0.5 + 0.5 * Math.sin(gameTime * (0.28 + progress * 0.25));
         const alpha = 0.45 + blink * 0.5;
         const color = t.color || '#f43f5e';
-
-        const x = Math.max(28, Math.min(CANVAS_WIDTH - 28, t.x));
-        const y = Math.max(28, Math.min(CANVAS_HEIGHT - 28, t.y));
 
         let angle = Math.PI / 2; // top -> pointing down
         if (t.edge === 'bottom-left') angle = -Math.PI / 4;

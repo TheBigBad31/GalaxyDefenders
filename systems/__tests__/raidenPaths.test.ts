@@ -20,6 +20,7 @@ import { spawnWaveEnemies } from '../spawning/waveManager';
 import { createAlien } from '../formations/utils';
 import { updateAlien } from '../aliens/manager';
 import { AlienEntity } from '../aliens/entity';
+import { computeTargetEnemyTilt } from '../renderer';
 
 const makePlayer = (): Player => ({
     id: 'player',
@@ -342,5 +343,45 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         for (const patternId of ALL_SQUADRON_PATTERN_IDS) {
             expect(seen.has(patternId)).toBe(true);
         }
+    });
+
+    it('orients enemy banking nose into velocity vector and dampens anchor/heavy units', () => {
+        const fighterRight = createAlien(AlienType.FIGHTER, 400, 200, 'tilt', 1, { vx: 4, vy: 2 });
+        const fighterLeft = createAlien(AlienType.FIGHTER, 400, 200, 'tilt', 1, { vx: -4, vy: 2 });
+        const boss = createAlien(AlienType.BOSS, 400, 100, 'tilt', 1, { vx: 4, vy: 1 });
+        const [anchorElite] = spawnCentralAnchor(1, { heavyType: AlienType.ELITE });
+        anchorElite.vx = 4;
+        anchorElite.vy = 0;
+
+        // Downward-facing sprites need negative canvas rotation to tilt nose right (+X)
+        expect(computeTargetEnemyTilt(fighterRight)).toBeLessThan(-0.15);
+        expect(computeTargetEnemyTilt(fighterLeft)).toBeGreaterThan(0.15);
+        expect(computeTargetEnemyTilt(boss)).toBe(0);
+        expect(Math.abs(computeTargetEnemyTilt(anchorElite))).toBeLessThanOrEqual(0.06);
+    });
+
+    it('cancels BeamCorvette CHARGE cleanly when entering EXIT phase', () => {
+        const corvette = createAlien(AlienType.BEAM_CORVETTE, 200, 150, 'bc', 3, {
+            ufoState: 'CHARGE',
+            beamTimer: 2,
+            telegraphTimer: 2,
+            pathState: {
+                patternId: 'FLANK_TURRETS',
+                phase: 'EXIT',
+                delayRemaining: 0,
+                enterSegments: [],
+                exitSegments: [makeLineSegment({ x: 200, y: 150 }, { x: -130, y: 110 }, 60)],
+                segmentIndex: 0,
+                segmentFrame: 0,
+                actionFrame: 0,
+                isAnchor: true
+            }
+        });
+        const bullets: Bullet[] = [];
+        const ctx = makeCtx([corvette], bullets);
+        updateAlien(corvette, ctx);
+        expect(corvette.ufoState).toBe('PATROL');
+        expect(corvette.telegraphTimer).toBe(0);
+        expect(bullets.length).toBe(0);
     });
 });
