@@ -66,13 +66,7 @@ const App: React.FC = () => {
     // Initialiser Google Identity Services en arrière-plan sans bloquer
     authService.initGoogleIdentity();
 
-    useEffect(() => {
-    setGamepadEvent(null);
-  }, [gameState, showHelp]);
-
-  const screenGamepadEvent = showHelp ? null : gamepadEvent;
-
-  return () => unsubscribe();
+    return () => unsubscribe();
   }, []);
 
   useGamepadMenuNav({
@@ -118,13 +112,7 @@ const App: React.FC = () => {
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    useEffect(() => {
-    setGamepadEvent(null);
-  }, [gameState, showHelp]);
-
-  const screenGamepadEvent = showHelp ? null : gamepadEvent;
-
-  return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [gameState, showHelp]);
 
   const toggleVolume = () => {
