@@ -782,12 +782,22 @@ export class GameEngine {
             }
             updateAlien(alien, aCtx);
             const isBoss = isSupremeBoss(alien.type);
-            const isOffScreen =
-                alien.pos.y > CANVAS_HEIGHT + 200 ||
-                (alien.pos.y < -300 && alien.vy < 0) ||
-                alien.pos.y < -2000;
-            const isLooper = alien.movementType === MovementType.CROSS_SCREEN || (alien.returnTimer && alien.returnTimer > 0);
-            if (!isBoss && isOffScreen && !isLooper) alien.active = false;
+            if (!isBoss) {
+                if (alien.pathState) {
+                    if (alien.pathState.phase === 'DONE') {
+                        alien.active = false;
+                    }
+                } else {
+                    const isOffScreen =
+                        alien.pos.y > CANVAS_HEIGHT + 200 ||
+                        (alien.pos.y < -300 && alien.vy < 0) ||
+                        alien.pos.y < -2000 ||
+                        alien.pos.x < -300 ||
+                        alien.pos.x > CANVAS_WIDTH + 300;
+                    const isLooper = alien.returnTimer !== undefined && alien.returnTimer > 0;
+                    if (isOffScreen && !isLooper) alien.active = false;
+                }
+            }
         }
 
         // Bullets (reused context + indexed loop: zero per-bullet allocation)
@@ -845,7 +855,8 @@ export class GameEngine {
         const aliens = this.aliens;
         for (let i = 0; i < aliens.length; i++) {
             const alien = aliens[i];
-            if (alien.active && (!alien.returnTimer || alien.returnTimer <= 0)) {
+            const isDelayed = alien.pathState !== undefined && alien.pathState.phase === 'DELAY';
+            if (alien.active && !isDelayed && (!alien.returnTimer || alien.returnTimer <= 0)) {
                 this.grid.insert(alien);
             }
         }

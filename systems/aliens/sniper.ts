@@ -11,6 +11,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { AlienEntity } from './entity';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 export class SniperAlien extends AlienEntity {
     constructor(props: Alien) {
@@ -24,10 +25,20 @@ export class SniperAlien extends AlienEntity {
     update(ctx: AlienUpdateContext) {
         const { player, bullets, createExplosion, playSound, currentLevel } = ctx;
 
-        // Movement: Patrol top area
-        const t = (ctx.gameTime + this.timeOffset) * 0.02;
-        this.pos.x = this.startX + Math.sin(t * 0.2) * 30;
-        if (this.pos.y < 120) this.pos.y += this.vy;
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Fallback movement: Patrol top area
+            const prevX = this.pos.x;
+            const t = (ctx.gameTime + this.timeOffset) * 0.02;
+            this.pos.x = this.startX + Math.sin(t * 0.2) * 30;
+            if (this.pos.y < 120) this.pos.y += this.vy;
+            this.vx = this.pos.x - prevX;
+            this.headingAngle = Math.PI * 0.5;
+        }
+
+        if (!isAlienOnScreenForFire(this)) return;
 
         // SNIPER STATE MACHINE (Aim 110f -> Lock 40f -> Cooldown 170f * cdMult)
         if (this.sniperPhase === 'AIMING') {

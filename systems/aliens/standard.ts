@@ -12,53 +12,53 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { AlienEntity } from './entity';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
-// Utility helper reused within class
-const applyMovement = (alien: AlienEntity, gameTime: number) => {
-    let bottomLimit = CANVAS_HEIGHT - 120;
-    if (alien.type === AlienType.REFLECTOR) bottomLimit = CANVAS_HEIGHT * 0.55;
-    const topLimit = 45;
+// Fallback movement for standalone/non-path StandardAliens (zero infinite vertical/lateral bounce)
+const applyLegacyMovement = (alien: AlienEntity, gameTime: number) => {
     const minX = 12;
     const maxX = Math.max(minX, CANVAS_WIDTH - alien.width - 12);
 
     const prevX = alien.pos.x;
+    const prevY = alien.pos.y;
     const t = (gameTime + alien.timeOffset) * 0.032;
 
     if (alien.movementType === MovementType.SINE) {
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t) * 105));
-        alien.pos.y += alien.vy;
-        alien.vx = alien.pos.x - prevX;
+        alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
     } else if (alien.movementType === MovementType.ZIGZAG) {
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t * 1.5) * 90));
-        alien.pos.y += alien.vy;
-        alien.vx = alien.pos.x - prevX;
+        alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
     } else if (alien.movementType === MovementType.SWOOP) {
         const swoopT = (gameTime + alien.timeOffset) * 0.030;
-        // Drift startX gently toward center for flank swoops while curving dynamically
         const drift = alien.lockedVector?.x ?? 0;
         if (drift !== 0) {
             alien.startX = Math.max(minX + 60, Math.min(maxX - 60, alien.startX + drift));
         }
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(swoopT) * 135));
-        alien.pos.y += alien.vy + Math.cos(swoopT * 1.6) * 0.65;
-        alien.vx = alien.pos.x - prevX;
+        alien.pos.y += Math.max(0.7, Math.abs(alien.vy)) + Math.cos(swoopT * 1.6) * 0.5;
     } else if (alien.movementType === MovementType.STRAIGHT) {
         if (alien.vx) {
             alien.pos.x += alien.vx;
-            if (alien.pos.x < minX) {
-                alien.pos.x = minX;
-                alien.vx = Math.abs(alien.vx);
-            } else if (alien.pos.x > maxX) {
-                alien.pos.x = maxX;
-                alien.vx = -Math.abs(alien.vx);
-            }
         }
+        alien.pos.y += alien.vy;
+    } else {
         alien.pos.y += alien.vy;
     }
 
-    if (alien.movementType !== MovementType.CROSS_SCREEN && alien.type !== AlienType.UFO) {
-        if (alien.pos.y > bottomLimit && alien.vy > 0) alien.vy = -Math.abs(alien.vy);
-        if (alien.pos.y > 0 && alien.pos.y < topLimit && alien.vy < 0) alien.vy = Math.abs(alien.vy);
+    alien.vx = alien.pos.x - prevX;
+    const dy = alien.pos.y - prevY;
+    if (alien.vx * alien.vx + dy * dy > 0.0004) {
+        alien.headingAngle = Math.atan2(dy, alien.vx);
+    }
+
+    // Clean exit off-screen instead of infinite bounce
+    if (
+        alien.pos.y > CANVAS_HEIGHT + 160 ||
+        alien.pos.x < -alien.width - 160 ||
+        alien.pos.x > CANVAS_WIDTH + 160
+    ) {
+        alien.active = false;
     }
 };
 
@@ -69,19 +69,38 @@ export class StandardAlien extends AlienEntity {
         super(props);
         if (this.fireCooldown === undefined) {
             // Stagger initial cooldowns so squads don't fire on the exact same frame
-            if (this.type === AlienType.SCOUT) this.fireCooldown = 80 + Math.floor(Math.random() * 110);
-            else if (this.type === AlienType.FIGHTER) this.fireCooldown = 60 + Math.floor(Math.random() * 80);
-            else if (this.type === AlienType.ASSAULT) this.fireCooldown = 70 + Math.floor(Math.random() * 70);
-            else if (this.type === AlienType.REFLECTOR) this.fireCooldown = 80 + Math.floor(Math.random() * 70);
-            else this.fireCooldown = 100;
+            if (this.type === AlienType.SCOUT) this.fireCooldown = 75 + Math.floor(Math.random() * 95);
+            else if (this.type === AlienType.FIGHTER) this.fireCooldown = 55 + Math.floor(Math.random() * 75);
+            else if (this.type === AlienType.ASSAULT) this.fireCooldown = 65 + Math.floor(Math.random() * 65);
+            else if (this.type === AlienType.REFLECTOR) this.fireCooldown = 75 + Math.floor(Math.random() * 65);
+            else this.fireCooldown = 90;
         }
     }
 
     update(ctx: AlienUpdateContext) {
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') {
+                return;
+            }
+            if (this.pathState.fireMode === 'NONE') return;
+            if (this.pathState.fireMode && this.pathState.fireMode !== 'DEFAULT') {
+                this.updatePatternFire(ctx, this.pathState.fireMode);
+                return;
+            }
+            if (this.type === AlienType.ASSAULT) {
+                this.updateAssaultFire(ctx);
+            } else {
+                this.updateStandardFire(ctx);
+            }
+            return;
+        }
+
         if (this.movementType === MovementType.CROSS_SCREEN) {
             this.updateStrafer(ctx);
         } else {
-            applyMovement(this, ctx.gameTime);
+            applyLegacyMovement(this, ctx.gameTime);
+            if (!this.active) return;
 
             if (this.type === AlienType.ASSAULT) {
                 this.updateAssaultFire(ctx);
@@ -91,32 +110,25 @@ export class StandardAlien extends AlienEntity {
         }
     }
 
+    // Single-pass strafer without infinite lateral bounce
     private updateStrafer(ctx: AlienUpdateContext) {
         const vx = this.vx || 4.2;
+        const prevY = this.pos.y;
         this.pos.x += vx;
         if (this.baseY !== undefined) {
             this.baseY += 0.35;
-            this.pos.y = this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.055) * 70;
+            this.pos.y = this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.055) * 65;
         }
-        const buffer = 110;
-        if (vx > 0 && this.pos.x > CANVAS_WIDTH + buffer) {
-            if ((this.baseY ?? 0) > CANVAS_HEIGHT * 0.65) {
-                this.active = false;
-                return;
-            }
-            this.returnTimer = 75;
-            this.vx = -Math.abs(vx);
-            this.hasFired = false;
-        } else if (vx < 0 && this.pos.x < -this.width - buffer) {
-            if ((this.baseY ?? 0) > CANVAS_HEIGHT * 0.65) {
-                this.active = false;
-                return;
-            }
-            this.returnTimer = 75;
-            this.vx = Math.abs(vx);
-            this.hasFired = false;
+        const dy = this.pos.y - prevY;
+        this.headingAngle = Math.atan2(dy, vx);
+
+        const buffer = 120;
+        if ((vx > 0 && this.pos.x > CANVAS_WIDTH + buffer) || (vx < 0 && this.pos.x < -this.width - buffer)) {
+            this.active = false;
+            return;
         }
-        if (!this.hasFired && this.pos.y > 0 && this.pos.y < CANVAS_HEIGHT - 120) {
+
+        if (!this.hasFired && isAlienOnScreenForFire(this)) {
             const fireX = vx > 0 ? CANVAS_WIDTH * 0.38 : CANVAS_WIDTH * 0.62;
             const alienCenterX = this.pos.x + this.width / 2;
             if (Math.abs(alienCenterX - fireX) < Math.abs(vx) * 1.5) {
@@ -135,8 +147,111 @@ export class StandardAlien extends AlienEntity {
         }
     }
 
+    private updatePatternFire(
+        ctx: AlienUpdateContext,
+        fireMode: 'AIMED' | 'FAN_3' | 'FAN_5' | 'CROSS' | 'RING'
+    ) {
+        if (!isAlienOnScreenForFire(this)) return;
+
+        const cdMult = getEnemyFireCooldownMultiplier(ctx.currentLevel);
+        const bulletMult = getEnemyBulletSpeedMultiplier(ctx.currentLevel);
+
+        if ((this.telegraphTimer || 0) > 0) {
+            this.telegraphTimer = (this.telegraphTimer || 0) - 1;
+            if (this.telegraphTimer <= 0) {
+                const originX = this.pos.x + this.width / 2;
+                const originY = this.pos.y + this.height * 0.85;
+                const pCx = ctx.player.pos.x + ctx.player.width / 2;
+                const pCy = ctx.player.pos.y + ctx.player.height / 2;
+                const aimAngle = Math.atan2(pCy - originY, pCx - originX);
+
+                if (fireMode === 'AIMED') {
+                    const speed = 3.8 * bulletMult;
+                    ctx.bullets.push({
+                        id: nextEntityId(),
+                        pos: { x: originX - BULLET_SIZE.width / 2, y: originY },
+                        width: BULLET_SIZE.width, height: BULLET_SIZE.height,
+                        color: COLORS.enemyBulletFast, active: true,
+                        velocity: Math.sin(aimAngle) * speed, vx: Math.cos(aimAngle) * speed,
+                        isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
+                    });
+                    this.fireCooldown = Math.round(115 * cdMult);
+                } else if (fireMode === 'FAN_3') {
+                    const speed = 3.3 * bulletMult;
+                    const offsets = [-0.24, 0, 0.24];
+                    for (let i = 0; i < offsets.length; i++) {
+                        const a = aimAngle + offsets[i];
+                        ctx.bullets.push({
+                            id: nextEntityId(),
+                            pos: { x: originX - 4, y: originY },
+                            width: 8, height: 14,
+                            color: COLORS.enemyBullet, active: true,
+                            velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
+                            isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_NORMAL', damage: 10
+                        });
+                    }
+                    this.fireCooldown = Math.round(145 * cdMult);
+                } else if (fireMode === 'FAN_5') {
+                    const speed = 3.0 * bulletMult;
+                    const offsets = [-0.42, -0.21, 0, 0.21, 0.42];
+                    for (let i = 0; i < offsets.length; i++) {
+                        const a = aimAngle + offsets[i];
+                        ctx.bullets.push({
+                            id: nextEntityId(),
+                            pos: { x: originX - 4, y: originY },
+                            width: 8, height: 16,
+                            color: COLORS.enemyBulletHeavy, active: true,
+                            velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
+                            isEnemy: true, bulletType: 'HEAVY', variant: 'ENEMY_HEAVY', damage: 15
+                        });
+                    }
+                    this.fireCooldown = Math.round(165 * cdMult);
+                } else if (fireMode === 'CROSS') {
+                    const speed = 3.5 * bulletMult;
+                    const offsets = [-0.28, 0.28];
+                    for (let i = 0; i < offsets.length; i++) {
+                        const a = Math.PI * 0.5 + offsets[i];
+                        ctx.bullets.push({
+                            id: nextEntityId(),
+                            pos: { x: originX - 3, y: originY },
+                            width: 6, height: 14,
+                            color: COLORS.enemyBulletFast, active: true,
+                            velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
+                            isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
+                        });
+                    }
+                    this.fireCooldown = Math.round(130 * cdMult);
+                } else if (fireMode === 'RING') {
+                    const count = 8;
+                    const speed = 2.7 * bulletMult;
+                    const phaseOffset = (ctx.gameTime * 0.02) % (Math.PI * 2);
+                    for (let i = 0; i < count; i++) {
+                        const a = phaseOffset + (Math.PI * 2 * i) / count;
+                        ctx.bullets.push({
+                            id: nextEntityId(),
+                            pos: { x: originX - 5, y: this.pos.y + this.height * 0.5 - 5 },
+                            width: 10, height: 10,
+                            color: COLORS.enemyBulletHeavy, active: true,
+                            velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
+                            isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_NORMAL', damage: 12
+                        });
+                    }
+                    this.fireCooldown = Math.round(150 * cdMult);
+                }
+                ctx.playSound('SHOOT');
+            }
+            return;
+        }
+
+        this.fireCooldown = (this.fireCooldown ?? 95) - 1;
+        if (this.fireCooldown <= 0) {
+            this.telegraphTimer = 16;
+            this.telegraphColor = fireMode === 'FAN_5' || fireMode === 'RING' ? '#fbbf24' : '#4ade80';
+        }
+    }
+
     private updateAssaultFire(ctx: AlienUpdateContext) {
-        if (this.pos.y <= 0 || this.pos.y >= CANVAS_HEIGHT - 60) return;
+        if (!isAlienOnScreenForFire(this)) return;
 
         if ((this.telegraphTimer || 0) > 0) {
             this.telegraphTimer = (this.telegraphTimer || 0) - 1;
@@ -146,7 +261,7 @@ export class StandardAlien extends AlienEntity {
                 const dx = pCx - (this.pos.x + this.width / 2);
                 const dy = pCy - (this.pos.y + this.height);
                 const baseAngle = Math.atan2(dy, dx);
-                const speed = 2.6 * getEnemyBulletSpeedMultiplier(ctx.currentLevel);
+                const speed = 2.8 * getEnemyBulletSpeedMultiplier(ctx.currentLevel);
 
                 const angles = [baseAngle - 0.16, baseAngle + 0.16];
                 for (let i = 0; i < angles.length; i++) {
@@ -160,12 +275,12 @@ export class StandardAlien extends AlienEntity {
                         bulletType: 'HEAVY', variant: 'ENEMY_HEAVY', damage: 18
                     });
                 }
-                this.fireCooldown = Math.round(150 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
+                this.fireCooldown = Math.round(145 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
             }
             return;
         }
 
-        this.fireCooldown = (this.fireCooldown ?? 120) - 1;
+        this.fireCooldown = (this.fireCooldown ?? 110) - 1;
         if (this.fireCooldown <= 0) {
             this.telegraphTimer = 20;
             this.telegraphColor = '#fbbf24';
@@ -173,7 +288,7 @@ export class StandardAlien extends AlienEntity {
     }
 
     private updateStandardFire(ctx: AlienUpdateContext) {
-        if (this.pos.y <= 0 || this.pos.y >= CANVAS_HEIGHT - 60) return;
+        if (!isAlienOnScreenForFire(this)) return;
 
         const cdMult = getEnemyFireCooldownMultiplier(ctx.currentLevel);
         const bulletMult = getEnemyBulletSpeedMultiplier(ctx.currentLevel);
@@ -194,7 +309,7 @@ export class StandardAlien extends AlienEntity {
                         velocity: 2.8 * bulletMult, vx: 0, isEnemy: true,
                         bulletType: 'NORMAL', variant: 'ENEMY_NORMAL', damage: 10
                     });
-                    this.fireCooldown = Math.round((150 + Math.random() * 60) * cdMult);
+                    this.fireCooldown = Math.round((145 + Math.random() * 55) * cdMult);
                 } else if (this.type === AlienType.REFLECTOR) {
                     // Slow aimed galaxy orb toward player, ENEMY_GALAXY, 2.4 px/f, dmg 15
                     const pCx = ctx.player.pos.x + ctx.player.width / 2;
@@ -209,7 +324,7 @@ export class StandardAlien extends AlienEntity {
                         velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
                         isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_GALAXY', damage: 15
                     });
-                    this.fireCooldown = Math.round(160 * cdMult);
+                    this.fireCooldown = Math.round(155 * cdMult);
                 } else {
                     // FIGHTER: straight or slight fixed cone (±0.08 rad), ENEMY_NORMAL, 3.2 px/f, dmg 10
                     const speed = 3.2 * bulletMult;
@@ -223,13 +338,13 @@ export class StandardAlien extends AlienEntity {
                         velocity: Math.sin(coneAngle) * speed, vx: Math.cos(coneAngle) * speed,
                         isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_NORMAL', damage: 10
                     });
-                    this.fireCooldown = Math.round((120 + Math.random() * 40) * cdMult);
+                    this.fireCooldown = Math.round((115 + Math.random() * 40) * cdMult);
                 }
             }
             return;
         }
 
-        this.fireCooldown = (this.fireCooldown ?? 120) - 1;
+        this.fireCooldown = (this.fireCooldown ?? 115) - 1;
         if (this.fireCooldown <= 0) {
             if (this.type === AlienType.REFLECTOR) {
                 this.telegraphTimer = 20;

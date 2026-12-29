@@ -1,6 +1,7 @@
 import { AlienEntity } from './entity';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
+import { stepAlienPath } from '../paths/runner';
 
 export const KAMIKAZE_TELEGRAPH_FRAMES = 25;
 export const KAMIKAZE_DASH_SPEED = 6.2;
@@ -9,6 +10,12 @@ export class KamikazeAlien extends AlienEntity {
     update(ctx: AlienUpdateContext): void {
         const alien: Alien = this;
         const { player, gameTime, aliens } = ctx;
+
+        if (alien.pathState) {
+            stepAlienPath(alien, ctx);
+            return;
+        }
+
         const centerX = alien.pos.x + alien.width / 2;
         const centerY = alien.pos.y + alien.height / 2;
 
@@ -56,8 +63,13 @@ export class KamikazeAlien extends AlienEntity {
             }
         } else if (alien.phase === 'LOCKED' || alien.phase === 'CHARGE') {
             if (alien.lockedVector) {
-                alien.pos.x += alien.lockedVector.x * KAMIKAZE_DASH_SPEED;
-                alien.pos.y += alien.lockedVector.y * KAMIKAZE_DASH_SPEED;
+                const vx = alien.lockedVector.x * KAMIKAZE_DASH_SPEED;
+                const vy = alien.lockedVector.y * KAMIKAZE_DASH_SPEED;
+                alien.vx = vx;
+                alien.vy = vy;
+                alien.headingAngle = Math.atan2(vy, vx);
+                alien.pos.x += vx;
+                alien.pos.y += vy;
             }
         }
     }

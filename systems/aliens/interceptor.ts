@@ -9,6 +9,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const TELEGRAPH_FRAMES = 18;
 const LEAD_FRAMES = 21; // 0.35s at 60fps
@@ -26,14 +27,24 @@ export class InterceptorAlien extends AlienEntity {
     update(ctx: AlienUpdateContext): void {
         const { player, bullets, gameTime, currentLevel, playSound } = ctx;
 
-        // Agile swooping / weaving movement
-        const t = (gameTime + this.timeOffset) * 0.028;
-        this.pos.x = Math.max(10, Math.min(CANVAS_WIDTH - this.width - 10, this.startX + Math.sin(t) * 65));
-        this.pos.y += this.vy;
-
-        // Bounce vertically within upper 70% of screen
-        if (this.pos.y > CANVAS_HEIGHT * 0.65 && this.vy > 0) this.vy = -Math.abs(this.vy);
-        if (this.pos.y > 0 && this.pos.y < 55 && this.vy < 0) this.vy = Math.abs(this.vy);
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Agile swooping / weaving descent without infinite vertical bounce
+            const prevX = this.pos.x;
+            const prevY = this.pos.y;
+            const t = (gameTime + this.timeOffset) * 0.028;
+            this.pos.x = Math.max(10, Math.min(CANVAS_WIDTH - this.width - 10, this.startX + Math.sin(t) * 65));
+            this.pos.y += Math.max(0.8, Math.abs(this.vy));
+            this.vx = this.pos.x - prevX;
+            const dy = this.pos.y - prevY;
+            if (this.vx * this.vx + dy * dy > 0.0004) this.headingAngle = Math.atan2(dy, this.vx);
+            if (this.pos.y > CANVAS_HEIGHT + 160) {
+                this.active = false;
+                return;
+            }
+        }
 
         // Estimate player horizontal velocity for predictive lead
         const pCx = player.pos.x + player.width / 2;
@@ -41,7 +52,7 @@ export class InterceptorAlien extends AlienEntity {
         const playerVx = this.lastPlayerX !== null ? pCx - this.lastPlayerX : 0;
         this.lastPlayerX = pCx;
 
-        if (this.pos.y <= 0 || this.pos.y >= CANVAS_HEIGHT - 60) return;
+        if (!isAlienOnScreenForFire(this)) return;
 
         // Telegraph countdown -> fire predictive shot
         if ((this.telegraphTimer || 0) > 0) {

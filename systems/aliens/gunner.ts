@@ -1,5 +1,6 @@
 import { AlienEntity } from './entity';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
 import {
@@ -23,27 +24,24 @@ export class GunnerAlien extends AlienEntity {
         const alien: Alien = this;
         const { player, bullets, currentLevel, playSound } = ctx;
 
-        // Movement: Tracking
-        const targetX = player.pos.x + player.width / 2 - alien.width / 2;
-        const dx = targetX - alien.pos.x;
-        const maxTrackSpeed = 1.2;
-        let trackVx = dx * 0.02;
-        if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
-        if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
-        alien.vx = trackVx;
-        alien.pos.x += trackVx;
-
-        if (alien.pos.y > CANVAS_HEIGHT - 200) {
-            alien.vy -= 0.05;
-        } else if (alien.pos.y < 50) {
-            alien.vy += 0.05;
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Movement: Tracking descent without infinite bounce
+            const targetX = player.pos.x + player.width / 2 - alien.width / 2;
+            const dx = targetX - alien.pos.x;
+            const maxTrackSpeed = 1.2;
+            let trackVx = dx * 0.02;
+            if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
+            if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
+            alien.vx = trackVx;
+            alien.pos.x += trackVx;
+            alien.pos.y += Math.max(0.5, Math.abs(alien.vy));
+            alien.headingAngle = Math.atan2(alien.vy, trackVx);
         }
 
-        if (alien.vy > 1) alien.vy = 1;
-        if (alien.vy < -1) alien.vy = -1;
-        alien.pos.y += alien.vy;
-
-        if (alien.pos.y <= 0) return;
+        if (!isAlienOnScreenForFire(alien)) return;
 
         // 1. Active 3-shot burst on locked angle (spaced 10f)
         if ((alien.burstRemaining || 0) > 0) {

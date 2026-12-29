@@ -9,6 +9,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const TELEGRAPH_FRAMES = 20;
 const MINE_LIFETIME = 240;
@@ -24,15 +25,26 @@ export class MinelayerAlien extends AlienEntity {
     update(ctx: AlienUpdateContext): void {
         const { gameTime, currentLevel, bullets, playSound } = ctx;
 
-        // Slow lateral drift in upper-mid zone
-        const t = (gameTime + this.timeOffset) * 0.014;
-        this.pos.x = Math.max(20, Math.min(CANVAS_WIDTH - this.width - 20, this.startX + Math.sin(t) * 110));
-        this.pos.y += this.vy;
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Slow lateral drift descent without infinite vertical bounce
+            const prevX = this.pos.x;
+            const prevY = this.pos.y;
+            const t = (gameTime + this.timeOffset) * 0.014;
+            this.pos.x = Math.max(20, Math.min(CANVAS_WIDTH - this.width - 20, this.startX + Math.sin(t) * 110));
+            this.pos.y += Math.max(0.5, Math.abs(this.vy));
+            this.vx = this.pos.x - prevX;
+            const dy = this.pos.y - prevY;
+            if (this.vx * this.vx + dy * dy > 0.0004) this.headingAngle = Math.atan2(dy, this.vx);
+            if (this.pos.y > CANVAS_HEIGHT + 160) {
+                this.active = false;
+                return;
+            }
+        }
 
-        if (this.pos.y > CANVAS_HEIGHT * 0.45 && this.vy > 0) this.vy = -Math.abs(this.vy);
-        if (this.pos.y > 0 && this.pos.y < 60 && this.vy < 0) this.vy = Math.abs(this.vy);
-
-        if (this.pos.y <= 0) return;
+        if (!isAlienOnScreenForFire(this)) return;
 
         if ((this.telegraphTimer || 0) > 0) {
             this.telegraphTimer = (this.telegraphTimer || 0) - 1;

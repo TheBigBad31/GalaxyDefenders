@@ -1,5 +1,6 @@
 
 import { Alien, AlienType, MovementType } from '../../types';
+import type { EntryTelegraph, PathState } from '../paths/types';
 import { 
     ALIEN_CONFIGS, 
     ALIEN_SIZE, 
@@ -87,4 +88,36 @@ export const createAlien = (
 
     // Use Factory to create the correct Class Instance
     return AlienFactory.create(props);
+};
+
+/**
+ * Creates an alien positioned cleanly at the start point of its parametric PathState
+ * (path coordinates represent entity center for width-independent symmetry).
+ */
+export const createPathAlien = (
+    type: AlienType,
+    pathState: PathState,
+    squadId: string,
+    level: number,
+    wave: number = 1,
+    overrides: Partial<Alien> = {},
+    entryTelegraph?: EntryTelegraph
+): Alien => {
+    const firstSeg = pathState.enterSegments[0] ?? pathState.exitSegments[0];
+    const startCenterX = firstSeg ? firstSeg.p0.x : 500;
+    const startCenterY = firstSeg ? firstSeg.p0.y : -90;
+
+    const alien = createAlien(type, startCenterX, startCenterY, squadId, level, {
+        movementType: MovementType.STRAIGHT,
+        vx: 0,
+        vy: 0,
+        pathState,
+        entryTelegraph,
+        ...overrides
+    }, wave);
+
+    alien.pos.x = startCenterX - alien.width * 0.5;
+    alien.pos.y = startCenterY - alien.height * 0.5;
+    alien.startX = alien.pos.x;
+    return alien;
 };
