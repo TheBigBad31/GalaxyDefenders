@@ -41,7 +41,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
     };
 
     return (
-        <div id="ship-panel" className="w-[290px] bg-[#070512]/92 backdrop-blur-xl border border-cyan-500/40 rounded-xl overflow-hidden shadow-[0_0_32px_rgba(34,211,238,0.16)] flex flex-col z-20 h-[600px] mt-[52px]">
+        <div id="ship-panel" className="w-[290px] lg:w-[270px] bg-[#070512]/92 backdrop-blur-xl border border-cyan-500/40 rounded-xl overflow-hidden shadow-[0_0_32px_rgba(34,211,238,0.16)] flex flex-col z-20 lg:h-full max-h-[calc(100vh-1.5rem)] shrink-0">
             {/* Top Pilot Profile Header */}
             <div className="bg-[#0c081d]/95 p-2.5 border-b border-cyan-500/25 flex justify-between items-center">
                 <PlayerProfileBadge user={currentUser} compact={false} />

@@ -2,8 +2,8 @@
 import { GameConfig, AlienType, AlienConfig, BulletVariant, PowerUpType, MissileSize, PowerUpCategory } from './types';
 export { PALETTES } from './constants/palettes';
 
-export const CANVAS_WIDTH = 800;
-export const CANVAS_HEIGHT = 600;
+export const CANVAS_WIDTH = 1000;
+export const CANVAS_HEIGHT = 820;
 
 // --- CENTRALIZED BALANCING CONFIGURATION ---
 

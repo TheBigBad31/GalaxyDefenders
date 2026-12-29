@@ -15,6 +15,7 @@ import { SidePanel } from './components/SidePanel';
 import { ComboState, createComboState } from './systems/combo';
 import { FlyingIcons, FlyingPowerUp } from './components/ui/FlyingIcons';
 import { authService, UserProfile } from './services/authService';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from './constants';
 
 const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
@@ -107,6 +108,16 @@ const App: React.FC = () => {
   };
 
   const handlePowerUpCollection = (x: number, y: number, type: PowerUpType, color: string) => {
+      // Convert logical canvas coordinates to viewport coordinates (handles CSS scaling)
+      const canvasEl = document.getElementById('game-canvas');
+      let startX = x;
+      let startY = y;
+      if (canvasEl) {
+          const rect = canvasEl.getBoundingClientRect();
+          startX = rect.left + (x / CANVAS_WIDTH) * rect.width;
+          startY = rect.top + (y / CANVAS_HEIGHT) * rect.height;
+      }
+
       // Find Target based on Side Panel
       const targetEl = document.getElementById('ship-panel');
       let targetX = window.innerWidth - 120; 
@@ -122,8 +133,8 @@ const App: React.FC = () => {
           ...prev, 
           {
               id: Date.now(),
-              startX: x,
-              startY: y,
+              startX,
+              startY,
               targetX,
               targetY,
               color,
@@ -158,19 +169,22 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-2 sm:p-4 font-mono overflow-x-hidden">
+    <div className="min-h-screen lg:h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-2 lg:p-3 font-mono overflow-x-hidden lg:overflow-hidden">
       
       {/* Main Game Layout */}
-      <div className="flex flex-col lg:flex-row gap-4 items-center lg:items-stretch relative max-w-full">
+      <div className="flex flex-col lg:flex-row gap-3 items-center lg:items-stretch justify-center relative max-w-full lg:h-[calc(100vh-1.5rem)]">
         
         {/* Game Container Wrapper */}
-        <div className="flex flex-col gap-2">
-            
-            {/* BOSS BAR OVERLAY (Above Canvas) */}
-            <BossBar status={bossStatus} />
+        <div
+            className="relative z-10 border border-gray-800 rounded-xl overflow-hidden shadow-2xl w-full max-w-[1000px] lg:w-auto lg:h-full max-h-[calc(100vh-1.5rem)]"
+            style={{ aspectRatio: `${CANVAS_WIDTH} / ${CANVAS_HEIGHT}` }}
+        >
+            {/* BOSS BAR OVERLAY (Top inside Canvas, zero layout shift) */}
+            <div className="absolute top-2 left-2 right-2 z-30 pointer-events-none">
+                <BossBar status={bossStatus} />
+            </div>
 
-            <div className="relative z-10 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
-                <GameCanvas 
+            <GameCanvas 
                     ref={gameCanvasRef}
                     gameState={gameState} 
                     setGameState={setGameState} 
@@ -244,7 +258,6 @@ const App: React.FC = () => {
                         onMainMenu={() => setGameState(GameState.MENU)}
                     />
                 )}
-            </div>
         </div>
 
         {/* SIDEBAR / HUD */}

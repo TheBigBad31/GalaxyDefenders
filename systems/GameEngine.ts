@@ -197,20 +197,29 @@ export class GameEngine {
             this.spriteCache = {};
         }
 
-        // Init Background
+        // Init Background (3-layer Raiden-style parallax starfield & nebulae)
         this.stars = [];
-        for (let i = 0; i < 120; i++) {
+        for (let i = 0; i < 180; i++) {
+            const roll = Math.random();
+            const isForeground = roll > 0.85;
+            const isMidground = !isForeground && roll > 0.45;
             this.stars.push({
-                x: Math.random() * CANVAS_WIDTH, y: Math.random() * CANVAS_HEIGHT,
-                size: Math.random() > 0.9 ? 2 : 1, speed: Math.random() * 1.5 + 0.2, alpha: Math.random() * 0.8 + 0.2
+                x: Math.random() * CANVAS_WIDTH,
+                y: Math.random() * CANVAS_HEIGHT,
+                size: isForeground ? 2.5 : isMidground ? 1.5 : 1,
+                speed: isForeground ? Math.random() * 2.5 + 3.2 : isMidground ? Math.random() * 1.2 + 1.4 : Math.random() * 0.5 + 0.5,
+                alpha: isForeground ? Math.random() * 0.3 + 0.7 : isMidground ? Math.random() * 0.4 + 0.45 : Math.random() * 0.35 + 0.25
             });
         }
         this.nebulas = [];
-        const nebulaColors = ['#1a0b2e', '#0b1a2e', '#2e0b1a'];
-        for (let i = 0; i < 6; i++) {
+        const nebulaColors = ['#261047', '#0e2847', '#3b0e26'];
+        for (let i = 0; i < 7; i++) {
             this.nebulas.push({
-                x: Math.random() * CANVAS_WIDTH, y: Math.random() * CANVAS_HEIGHT,
-                size: Math.random() * 150 + 100, color: nebulaColors[Math.floor(Math.random() * nebulaColors.length)], speed: Math.random() * 0.2 + 0.05
+                x: Math.random() * CANVAS_WIDTH,
+                y: Math.random() * CANVAS_HEIGHT,
+                size: Math.random() * 180 + 140,
+                color: nebulaColors[Math.floor(Math.random() * nebulaColors.length)],
+                speed: Math.random() * 0.4 + 0.35
             });
         }
     }
