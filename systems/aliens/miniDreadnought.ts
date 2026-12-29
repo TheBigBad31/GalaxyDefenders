@@ -7,6 +7,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const GATLING_TELEGRAPH = 30;
 const GATLING_SHOTS = 6;
@@ -30,17 +31,23 @@ export class MiniDreadnoughtAlien extends AlienEntity {
         const cdMult = getEnemyFireCooldownMultiplier(currentLevel);
         const bulletMult = getEnemyBulletSpeedMultiplier(currentLevel);
 
-        // 1. Movement: Smooth tracking towards player X, hover at y=85
-        const targetX = player.pos.x + player.width / 2 - this.width / 2;
-        const dx = targetX - this.pos.x;
-        let vx = dx * 0.018;
-        if (vx > 1.0) vx = 1.0;
-        if (vx < -1.0) vx = -1.0;
-        this.vx = vx;
-        this.pos.x += vx;
-        this.pos.y = Math.min(85, this.pos.y + Math.max(0.5, this.vy));
-
-        if (this.pos.y < 20) return;
+        // 1. Movement: Parametric path when assigned; fallback smooth tracking hover
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+            if (!isAlienOnScreenForFire(this)) return;
+        } else {
+            const targetX = player.pos.x + player.width / 2 - this.width / 2;
+            const dx = targetX - this.pos.x;
+            let vx = dx * 0.018;
+            if (vx > 1.0) vx = 1.0;
+            if (vx < -1.0) vx = -1.0;
+            this.vx = vx;
+            this.pos.x += vx;
+            this.pos.y = Math.min(85, this.pos.y + Math.max(0.5, this.vy));
+            this.headingAngle = Math.PI * 0.5;
+            if (this.pos.y < 20) return;
+        }
 
         // 2. Attack A: Double Gatling (2 side cannons, 6 shots, cd 180f * cdMult, 30f red telegraph)
         if ((this.burstRemaining || 0) > 0) {

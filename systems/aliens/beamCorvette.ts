@@ -3,6 +3,7 @@ import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, getEnemyFireCooldownMultiplier } from '../../constants';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const CHARGE_DURATION = 72;
 const BEAM_DURATION = 48;
@@ -20,14 +21,26 @@ export class BeamCorvetteAlien extends AlienEntity {
     update(ctx: AlienUpdateContext): void {
         const { gameTime, currentLevel, bullets, playSound } = ctx;
 
-        // Descend into upper-mid patrol band
-        if (this.pos.y < 130) {
-            this.pos.y += Math.max(0.6, Math.abs(this.vy));
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Descend into upper-mid patrol band
+            if (this.pos.y < 130) {
+                this.pos.y += Math.max(0.6, Math.abs(this.vy));
+            }
         }
 
         if (this.ufoState === 'PATROL') {
-            const t = (gameTime + this.timeOffset) * 0.018;
-            this.pos.x = Math.max(24, Math.min(CANVAS_WIDTH - this.width - 24, this.startX + Math.sin(t) * 85));
+            if (!this.pathState) {
+                const prevX = this.pos.x;
+                const t = (gameTime + this.timeOffset) * 0.018;
+                this.pos.x = Math.max(24, Math.min(CANVAS_WIDTH - this.width - 24, this.startX + Math.sin(t) * 85));
+                this.vx = this.pos.x - prevX;
+                this.headingAngle = Math.PI * 0.5;
+            }
+
+            if (!isAlienOnScreenForFire(this)) return;
 
             this.beamTimer = (this.beamTimer ?? 120) - 1;
             if (this.beamTimer <= 0 && this.pos.y >= 40) {

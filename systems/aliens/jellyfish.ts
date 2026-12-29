@@ -8,6 +8,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 export class JellyfishAlien extends AlienEntity {
     constructor(props: Alien) {
@@ -18,13 +19,25 @@ export class JellyfishAlien extends AlienEntity {
     }
 
     update(ctx: AlienUpdateContext): void {
-        // Gentle floating descent with sine wave
-        this.pos.y += this.vy * 0.7;
-        this.pos.x += Math.sin(ctx.gameTime * 0.04 + this.timeOffset) * 1.2;
-        this.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - this.width, this.pos.x));
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Gentle floating descent with sine wave (no infinite bounce)
+            const prevX = this.pos.x;
+            const prevY = this.pos.y;
+            this.pos.y += this.vy * 0.7;
+            this.pos.x += Math.sin(ctx.gameTime * 0.04 + this.timeOffset) * 1.2;
+            this.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - this.width, this.pos.x));
+            this.vx = this.pos.x - prevX;
+            const dy = this.pos.y - prevY;
+            if (this.vx * this.vx + dy * dy > 0.0004) this.headingAngle = Math.atan2(dy, this.vx);
+        }
+
+        if (!isAlienOnScreenForFire(this)) return;
 
         this.fireCooldown = (this.fireCooldown ?? 165) - 1;
-        if (this.fireCooldown <= 0 && this.pos.y > 0 && this.pos.y < CANVAS_HEIGHT - 120) {
+        if (this.fireCooldown <= 0) {
             this.fireCooldown = Math.round(165 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
             ctx.bullets.push({
                 id: nextEntityId(),

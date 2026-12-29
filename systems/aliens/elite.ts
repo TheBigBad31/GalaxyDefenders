@@ -1,5 +1,6 @@
 import { AlienEntity } from './entity';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
 import {
@@ -22,12 +23,23 @@ export class EliteAlien extends AlienEntity {
         const alien: Alien = this;
         const { player, bullets, currentLevel, playSound } = ctx;
 
-        // Movement: Swoop and hold upper band
-        if (alien.pos.y < 150) alien.pos.y += alien.vy;
-        const t = (ctx.gameTime + alien.timeOffset) * 0.015;
-        alien.pos.x = alien.startX + Math.sin(t) * 35;
+        if (this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+        } else {
+            // Fallback movement: Swoop and hold upper band
+            const prevX = alien.pos.x;
+            if (alien.pos.y < 150) alien.pos.y += alien.vy;
+            const t = (ctx.gameTime + alien.timeOffset) * 0.015;
+            alien.pos.x = alien.startX + Math.sin(t) * 35;
+            alien.vx = alien.pos.x - prevX;
+            alien.headingAngle = Math.PI * 0.5;
+        }
 
-        if (alien.pos.y <= 0) return;
+        if (!isAlienOnScreenForFire(alien)) return;
+
+        // Danmaku Flower (Pattern #19) fires a structured 5-way Raiden fan / ring burst
+        const isDanmakuFlower = this.pathState?.patternId === 'DANMAKU_FLOWER';
 
         // Telegraph 24f gold/red before 3-shot aimed fan (-0.22, 0, +0.22 rad)
         if ((alien.telegraphTimer || 0) > 0) {
@@ -39,7 +51,9 @@ export class EliteAlien extends AlienEntity {
                 const dy = pCy - (alien.pos.y + alien.height);
                 const baseAngle = Math.atan2(dy, dx);
                 const speed = 3.0 * getEnemyBulletSpeedMultiplier(currentLevel);
-                const angles = [baseAngle - 0.22, baseAngle, baseAngle + 0.22];
+                const angles = isDanmakuFlower
+                    ? [baseAngle - 0.42, baseAngle - 0.21, baseAngle, baseAngle + 0.21, baseAngle + 0.42]
+                    : [baseAngle - 0.22, baseAngle, baseAngle + 0.22];
                 for (let i = 0; i < angles.length; i++) {
                     const angle = angles[i];
                     bullets.push({

@@ -1,5 +1,7 @@
 
 
+import type { EntryTelegraph, PathState } from './systems/paths/types';
+
 export enum GameState {
   MENU = 'MENU',
   SHIP_SELECT = 'SHIP_SELECT',
@@ -214,6 +216,11 @@ export interface Alien extends Entity {
   ufoState?: 'PATROL' | 'CHARGE' | 'BEAM';
   beamTimer?: number;
   hitFlashTimer?: number;
+
+  // Parametric trajectory engine (Raiden paths)
+  pathState?: PathState;
+  headingAngle?: number;
+  entryTelegraph?: EntryTelegraph;
 }
 
 export type BulletVariant = 'PLAYER_BEAM' | 'PLAYER_SPREAD' | 'PLAYER_MISSILE' | 'PLAYER_FLAME' | 'PLAYER_SIDEWINDER' | 'ENEMY_NORMAL' | 'ENEMY_FAST' | 'ENEMY_HEAVY' | 'BOSS' | 'ENEMY_SNIPER' | 'ENEMY_DESTRUCTIBLE' | 'ENEMY_HOMING' | 'ENEMY_GALAXY' | 'ENEMY_POD' | 'UFO_BEAM';

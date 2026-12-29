@@ -1,5 +1,6 @@
 
 import { Alien, AlienType, BossModule, BossPhase, MovementType } from '../../types';
+import type { EntryTelegraph, PathState } from '../paths/types';
 import { AlienUpdateContext } from './types';
 
 // Classe de base abstraite pour tous les aliens
@@ -48,6 +49,9 @@ export abstract class AlienEntity implements Alien {
     modules?: BossModule[];
     phaseTransitionTimer?: number;
     hitFlashTimer?: number;
+    pathState?: PathState;
+    headingAngle?: number;
+    entryTelegraph?: EntryTelegraph;
 
     constructor(props: Alien) {
         this.id = props.id;
@@ -93,6 +97,9 @@ export abstract class AlienEntity implements Alien {
         if (props.modules !== undefined) this.modules = props.modules;
         if (props.phaseTransitionTimer !== undefined) this.phaseTransitionTimer = props.phaseTransitionTimer;
         if (props.hitFlashTimer !== undefined) this.hitFlashTimer = props.hitFlashTimer;
+        if (props.pathState !== undefined) this.pathState = props.pathState;
+        if (props.headingAngle !== undefined) this.headingAngle = props.headingAngle;
+        if (props.entryTelegraph !== undefined) this.entryTelegraph = props.entryTelegraph;
     }
 
     // Méthode polymorphique principale

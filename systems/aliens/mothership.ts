@@ -6,6 +6,7 @@ import { getEnemyBulletSpeedMultiplier, getEnemyFireCooldownMultiplier } from '.
 import { checkBossPhaseTransition } from './bossPhase';
 import { isModuleActive } from './bossModules';
 import { nextEntityId } from '../../utils/id';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const MOTHERSHIP_MAX_KAMIKAZES = 4;
 const TELEGRAPH_FRAMES = 36;
@@ -29,12 +30,19 @@ export class MothershipAlien extends AlienEntity {
         const cdMult = getEnemyFireCooldownMultiplier(currentLevel);
         const bulletMult = getEnemyBulletSpeedMultiplier(currentLevel);
 
-        // Movement: Sine wave scaled by phase (1.0x / 1.25x / 1.45x)
-        const speedMult = phase === 3 ? 1.45 : phase === 2 ? 1.25 : 1.0;
-        alien.pos.y = Math.min(60, alien.pos.y + alien.vy);
-        const prevX = alien.pos.x;
-        alien.pos.x = alien.startX + Math.sin(gameTime * 0.01 * speedMult) * (isSupreme ? 250 : 200);
-        alien.vx = alien.pos.x - prevX;
+        // Movement: Parametric path for non-supreme Mothership; Boss sine for Supreme Mothership
+        if (!isSupreme && this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+            if (!isAlienOnScreenForFire(alien)) return;
+        } else {
+            const speedMult = phase === 3 ? 1.45 : phase === 2 ? 1.25 : 1.0;
+            alien.pos.y = Math.min(60, alien.pos.y + alien.vy);
+            const prevX = alien.pos.x;
+            alien.pos.x = alien.startX + Math.sin(gameTime * 0.01 * speedMult) * (isSupreme ? 250 : 200);
+            alien.vx = alien.pos.x - prevX;
+            alien.headingAngle = Math.PI * 0.5;
+        }
 
         // Spawning logic coupled to bay-l & bay-r
         if (alien.spawnTimer !== undefined) {

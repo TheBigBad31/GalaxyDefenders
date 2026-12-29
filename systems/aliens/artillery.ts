@@ -9,6 +9,7 @@ import {
 } from '../../constants';
 import { checkBossPhaseTransition } from './bossPhase';
 import { isModuleActive } from './bossModules';
+import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const TELEGRAPH_FRAMES = 36;
 
@@ -24,14 +25,20 @@ export class ArtilleryAlien extends AlienEntity {
         const cdMult = getEnemyFireCooldownMultiplier(currentLevel);
         const bulletMult = getEnemyBulletSpeedMultiplier(currentLevel);
 
-        // Movement: Hover & Sine scaled by phase (1.0x / 1.25x / 1.45x)
-        const speedMult = phase === 3 ? 1.45 : phase === 2 ? 1.25 : 1.0;
-        alien.pos.y = Math.min(isSupreme ? 80 : 100, alien.pos.y + alien.vy);
-        const prevX = alien.pos.x;
-        alien.pos.x = alien.startX + Math.sin(gameTime * (isSupreme ? 0.003 : 0.005) * speedMult) * 150;
-        alien.vx = alien.pos.x - prevX;
-
-        if (alien.pos.y < 10) return;
+        // Movement: Parametric path for non-supreme anchors; boss hover & sine for Supreme Artillery
+        if (!isSupreme && this.pathState) {
+            stepAlienPath(this, ctx);
+            if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
+            if (!isAlienOnScreenForFire(alien)) return;
+        } else {
+            const speedMult = phase === 3 ? 1.45 : phase === 2 ? 1.25 : 1.0;
+            alien.pos.y = Math.min(isSupreme ? 80 : 100, alien.pos.y + alien.vy);
+            const prevX = alien.pos.x;
+            alien.pos.x = alien.startX + Math.sin(gameTime * (isSupreme ? 0.003 : 0.005) * speedMult) * 150;
+            alien.vx = alien.pos.x - prevX;
+            alien.headingAngle = Math.PI * 0.5;
+            if (alien.pos.y < 10) return;
+        }
 
         // Telegraph countdown before firing heavy salvo
         if ((alien.telegraphTimer || 0) > 0) {
