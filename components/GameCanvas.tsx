@@ -5,6 +5,7 @@ import {
 import { GameEngine } from '../systems/GameEngine';
 import { ComboState } from '../systems/combo';
 import { generateAlienTaunt } from '../services/tauntService';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../constants';
 
 interface GameCanvasProps {
   gameState: GameState;
@@ -50,10 +51,20 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
 
   // Initialize Engine
   useEffect(() => {
-    if (!canvasRef.current) return;
-    
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    // HiDPI backing store (capped at 2x for consistent 60fps on Retina/4K displays)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = CANVAS_WIDTH * dpr;
+    canvas.height = CANVAS_HEIGHT * dpr;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
     // Create Engine with callbacks bound to React setters
-    const engine = new GameEngine(canvasRef.current, {
+    const engine = new GameEngine(canvas, {
         setScore,
         setCombo,
         setTaunt,
@@ -115,7 +126,13 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
   }, [gameState, selectedShip]);
 
   return (
-    <canvas ref={canvasRef} width={800} height={600} className="rounded-xl shadow-[0_0_50px_rgba(0,255,255,0.2)] bg-black cursor-none" />
+    <canvas
+      id="game-canvas"
+      ref={canvasRef}
+      width={CANVAS_WIDTH}
+      height={CANVAS_HEIGHT}
+      className="block w-full h-full object-contain rounded-xl shadow-[0_0_50px_rgba(0,255,255,0.2)] bg-black cursor-none"
+    />
   );
 });
 

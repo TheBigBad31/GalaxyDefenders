@@ -246,26 +246,42 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
     // Layer 1: Low-contrast Sector Deep Space Gradient (ART_BIBLE Level 1)
     ctx.drawImage(getBgGradientCanvas(level), 0, 0);
 
-    // Layer 1b: Subtle Distant Nebulae (restrained opacity for bullet readability)
-    ctx.globalAlpha = 0.24;
+    // Layer 1b: Distant Nebulae (vibrant enough for atmosphere, restrained for bullet readability)
+    ctx.globalAlpha = 0.34;
     for (let i = 0; i < nebulas.length; i++) {
         const neb = nebulas[i];
         const nebCanvas = getNebulaCanvas(neb.color, neb.size);
         ctx.drawImage(nebCanvas, neb.x - neb.size, neb.y - neb.size);
     }
 
-    // Layer 2: Distant Subtle Geometric Orbital Dust / Silhouette Debris (slow parallax)
+    // Layer 2: Scrolling Raiden-style Orbital Grid & Station Silhouettes (fast depth parallax)
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.045)';
     ctx.lineWidth = 1;
-    const driftY = (gameTime * 0.22) % CANVAS_HEIGHT;
-    for (let i = 0; i < 3; i++) {
-        const sx = ((i * 290 + 130) % (CANVAS_WIDTH - 120)) + 60;
-        const sy = (driftY + i * 210) % (CANVAS_HEIGHT + 80) - 40;
-        const r = 26 + i * 10;
+    const gridSpacing = 100;
+    const gridOffsetY = (gameTime * 1.15) % gridSpacing;
+    ctx.beginPath();
+    for (let y = gridOffsetY - gridSpacing; y < CANVAS_HEIGHT; y += gridSpacing) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(CANVAS_WIDTH, y);
+    }
+    for (let x = gridSpacing / 2; x < CANVAS_WIDTH; x += gridSpacing) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, CANVAS_HEIGHT);
+    }
+    ctx.stroke();
+
+    // Subtle geometric orbital debris / ring silhouettes
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1.25;
+    const driftY = (gameTime * 0.85) % (CANVAS_HEIGHT + 160);
+    for (let i = 0; i < 4; i++) {
+        const sx = ((i * 270 + 110) % (CANVAS_WIDTH - 140)) + 70;
+        const sy = ((driftY + i * 240) % (CANVAS_HEIGHT + 160)) - 80;
+        const r = 28 + i * 10;
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
-            const a = (Math.PI / 3) * k + gameTime * 0.002 * (i % 2 === 0 ? 1 : -1);
+            const a = (Math.PI / 3) * k + gameTime * 0.0025 * (i % 2 === 0 ? 1 : -1);
             const px = sx + r * Math.cos(a);
             const py = sy + r * Math.sin(a);
             if (k === 0) ctx.moveTo(px, py);
@@ -277,11 +293,11 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
     ctx.restore();
 
     // Layer 3: Multi-depth Starfield (batched: small stars first, then glowing foreground streaks in one lighter pass)
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#e2e8f0';
     for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
         if (star.size > 2) continue;
-        const pulse = Math.sin(gameTime * 0.05 + star.x) * 0.3 + 0.7;
+        const pulse = Math.sin(gameTime * 0.06 + star.x) * 0.25 + 0.75;
         ctx.globalAlpha = star.alpha * pulse;
         ctx.fillRect(star.x, star.y, star.size, star.size);
     }
@@ -291,15 +307,15 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
     for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
         if (star.size <= 2) continue;
-        const pulse = Math.sin(gameTime * 0.05 + star.x) * 0.3 + 0.7;
+        const pulse = Math.sin(gameTime * 0.06 + star.x) * 0.25 + 0.75;
         const starAlpha = star.alpha * pulse;
-        const glowColor = star.speed > 2 ? '#22d3ee' : '#e879f9';
-        const r = star.size * 2.6;
-        ctx.globalAlpha = 0.42 * starAlpha;
+        const glowColor = star.speed > 3 ? '#22d3ee' : '#e879f9';
+        const r = star.size * 2.8;
+        ctx.globalAlpha = 0.45 * starAlpha;
         ctx.drawImage(getGlowSprite(glowColor), star.x + star.size * 0.5 - r, star.y + star.size * 0.5 - r, r * 2, r * 2);
         ctx.globalAlpha = starAlpha;
-        ctx.fillStyle = star.speed > 2 ? '#bae6fd' : '#f5d0fe';
-        const streakH = star.speed > 2 ? star.size + star.speed * 2.2 : star.size;
+        ctx.fillStyle = star.speed > 3 ? '#bae6fd' : '#f5d0fe';
+        const streakH = star.size + star.speed * 3.8;
         ctx.fillRect(star.x, star.y, star.size * 0.85, streakH);
     }
     ctx.globalCompositeOperation = prevOp;
