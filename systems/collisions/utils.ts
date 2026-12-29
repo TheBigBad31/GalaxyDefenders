@@ -7,6 +7,25 @@ export const getPlayerShieldRadius = (player: Pick<Player, 'width' | 'shieldRadi
     return (player.width / 2) * (player.shieldRadiusMult ?? PLAYER_BALANCE.SHIELD.RADIUS_MULT);
 };
 
+const SMALL_ALIEN_HITBOX_TYPES = new Set<AlienType>([
+    AlienType.SCOUT,
+    AlienType.FIGHTER,
+    AlienType.INTERCEPTOR,
+    AlienType.KAMIKAZE,
+    AlienType.JELLYFISH,
+]);
+
+const LARGE_ALIEN_HITBOX_TYPES = new Set<AlienType>([
+    AlienType.BOSS,
+    AlienType.MINI_DREADNOUGHT,
+    AlienType.MOTHERSHIP,
+    AlienType.SUPREME_MOTHERSHIP,
+    AlienType.ARTILLERY,
+    AlienType.SUPREME_ARTILLERY,
+    AlienType.ELITE,
+    AlienType.UFO,
+]);
+
 export const getHitbox = (entity: any) => {
     let reductionX = 0;
     let reductionY = 0;
@@ -19,10 +38,10 @@ export const getHitbox = (entity: any) => {
     // 2. ALIENS
     else if (entity.type) {
         const t = entity.type as AlienType;
-        if ([AlienType.SCOUT, AlienType.FIGHTER, AlienType.INTERCEPTOR, AlienType.KAMIKAZE, AlienType.JELLYFISH].includes(t)) {
+        if (SMALL_ALIEN_HITBOX_TYPES.has(t)) {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
-        } else if ([AlienType.BOSS, AlienType.MINI_DREADNOUGHT, AlienType.MOTHERSHIP, AlienType.SUPREME_MOTHERSHIP, AlienType.ARTILLERY, AlienType.SUPREME_ARTILLERY, AlienType.ELITE, AlienType.UFO].includes(t)) {
+        } else if (LARGE_ALIEN_HITBOX_TYPES.has(t)) {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
         } else {
@@ -54,7 +73,7 @@ export const getHitbox = (entity: any) => {
                 height: h
             };
         }
-        if (['PLAYER_MISSILE', 'UFO_BEAM'].includes(entity.variant)) {
+        if (entity.variant === 'PLAYER_MISSILE' || entity.variant === 'UFO_BEAM') {
             reductionX = 0.0;
             reductionY = 0.0;
         } else {
