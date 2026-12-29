@@ -1,8 +1,23 @@
 
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PixelSprite from './PixelSprite';
-import { HelpCircle, X, Crosshair, Zap, BarChart3 } from 'lucide-react';
+import { HelpCircle, X, BarChart3, Gamepad2 } from 'lucide-react';
+import type { GamepadNavEvent } from '../App';
+
+type HelpTab = 'ALIENS' | 'ARSENAL' | 'THREATS' | 'CONTROLS';
+const HELP_TABS: HelpTab[] = ['ALIENS', 'ARSENAL', 'THREATS', 'CONTROLS'];
+
+const CONTROLS_ROWS = [
+    { action: 'Déplacement', keyboard: 'Flèches / WASD / ZQSD', playstation: 'Stick gauche / D-pad' },
+    { action: 'Tir principal', keyboard: 'Espace', playstation: 'R2 / ✕' },
+    { action: 'Missiles', keyboard: 'X / C', playstation: 'R1 / □' },
+    { action: 'Bouclier déflecteur', keyboard: 'Shift / R', playstation: 'L2 / L1 / ○' },
+    { action: 'Pause / Reprendre', keyboard: 'P / Échap', playstation: 'Options' },
+    { action: 'Menus : Valider', keyboard: 'Entrée / Espace', playstation: '✕' },
+    { action: 'Menus : Retour / Fermer', keyboard: 'Échap', playstation: '○' },
+    { action: 'Aide : Changer d\'onglet', keyboard: 'Clic', playstation: 'L1 / R1 / D-pad ←/→' },
+];
 
 const ALIEN_DEX = [
     { key: 'SCOUT', name: 'SCOUT (Recon)', desc: 'Unité de reconnaissance rapide. Se déplace en ondulant. Faible menace individuelle.' },
@@ -80,10 +95,28 @@ const BULLET_DEX = [
 
 interface GameHelpProps {
   onClose: () => void;
+  gamepadEvent?: GamepadNavEvent | null;
 }
 
-export const GameHelp: React.FC<GameHelpProps> = ({ onClose }) => {
-    const [helpTab, setHelpTab] = useState<'ALIENS' | 'ARSENAL' | 'THREATS'>('ALIENS');
+export const GameHelp: React.FC<GameHelpProps> = ({ onClose, gamepadEvent }) => {
+    const [helpTab, setHelpTab] = useState<HelpTab>('ALIENS');
+    const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
+
+    useEffect(() => {
+        if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
+        lastSeqRef.current = gamepadEvent.seq;
+        const { cancel, prevTab, nextTab, navX } = gamepadEvent.actions;
+
+        if (cancel) {
+            onClose();
+            return;
+        }
+        if (nextTab || navX > 0) {
+            setHelpTab((prev) => HELP_TABS[(HELP_TABS.indexOf(prev) + 1) % HELP_TABS.length]);
+        } else if (prevTab || navX < 0) {
+            setHelpTab((prev) => HELP_TABS[(HELP_TABS.indexOf(prev) - 1 + HELP_TABS.length) % HELP_TABS.length]);
+        }
+    }, [gamepadEvent, onClose]);
 
     return (
         <div className="absolute inset-0 bg-black/95 z-20 rounded-lg p-6 flex flex-col overflow-hidden border-2 border-cyan-900">
@@ -115,6 +148,12 @@ export const GameHelp: React.FC<GameHelpProps> = ({ onClose }) => {
                     className={`px-4 py-2 text-sm font-bold border-b-2 transition-colors ${helpTab === 'THREATS' ? 'border-red-400 text-red-400' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
                 >
                     THREATS
+                </button>
+                <button 
+                    onClick={() => setHelpTab('CONTROLS')}
+                    className={`px-4 py-2 text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 ${helpTab === 'CONTROLS' ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+                >
+                    <Gamepad2 size={14} /> CONTRÔLES
                 </button>
             </div>
             
@@ -189,9 +228,28 @@ export const GameHelp: React.FC<GameHelpProps> = ({ onClose }) => {
                         </div>
                     ))
                 )}
+                {helpTab === 'CONTROLS' && (
+                    <div className="bg-gray-900/50 rounded-lg border border-emerald-500/30 overflow-hidden">
+                        <div className="grid grid-cols-3 gap-2 px-4 py-3 bg-gray-950/80 border-b border-gray-800 text-xs font-bold uppercase tracking-wider">
+                            <span className="text-gray-400">Action</span>
+                            <span className="text-cyan-400">Clavier</span>
+                            <span className="text-emerald-400">Manette PlayStation</span>
+                        </div>
+                        {CONTROLS_ROWS.map((row) => (
+                            <div
+                                key={row.action}
+                                className="grid grid-cols-3 gap-2 px-4 py-3 border-b border-gray-800/70 last:border-b-0 text-xs font-mono items-center"
+                            >
+                                <span className="text-gray-200 font-bold">{row.action}</span>
+                                <span className="text-cyan-200">{row.keyboard}</span>
+                                <span className="text-emerald-300">{row.playstation}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
             <div className="mt-4 text-center text-xs text-gray-500">
-                PRESS ESC TO CLOSE
+                PRESS ESC / ○ TO CLOSE • L1 / R1 OU D-PAD ←/→ CHANGER D&apos;ONGLET
             </div>
         </div>
     );

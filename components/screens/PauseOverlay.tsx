@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Play, RotateCcw, Rocket, Home, Pause } from 'lucide-react';
+import type { GamepadNavEvent } from '../../App';
 
 interface PauseOverlayProps {
     score: number;
@@ -8,12 +9,14 @@ interface PauseOverlayProps {
     onRestart: () => void;
     onChangeShip: () => void;
     onMainMenu: () => void;
+    gamepadEvent?: GamepadNavEvent | null;
 }
 
 export const PauseOverlay: React.FC<PauseOverlayProps> = ({
-    score, level, onResume, onRestart, onChangeShip, onMainMenu
+    score, level, onResume, onRestart, onChangeShip, onMainMenu, gamepadEvent
 }) => {
     const [focusedIndex, setFocusedIndex] = useState(0);
+    const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
 
     const actions = [
         { label: 'REPRENDRE', icon: Play, onClick: onResume, style: 'border-cyan-400 text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/80' },
@@ -21,6 +24,26 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
         { label: 'CHANGER DE VAISSEAU', icon: Rocket, onClick: onChangeShip, style: 'border-purple-500/60 text-purple-300 bg-gray-900/80 hover:bg-purple-950/50' },
         { label: 'MENU PRINCIPAL', icon: Home, onClick: onMainMenu, style: 'border-gray-600 text-gray-300 bg-gray-900/80 hover:bg-gray-800' },
     ];
+
+    useEffect(() => {
+        if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
+        lastSeqRef.current = gamepadEvent.seq;
+        const { navY, navX, confirm, cancel, pause } = gamepadEvent.actions;
+
+        if (cancel || pause) {
+            onResume();
+            return;
+        }
+        if (confirm) {
+            actions[focusedIndex].onClick();
+            return;
+        }
+        if (navY > 0 || navX > 0) {
+            setFocusedIndex(prev => (prev + 1) % actions.length);
+        } else if (navY < 0 || navX < 0) {
+            setFocusedIndex(prev => (prev - 1 + actions.length) % actions.length);
+        }
+    }, [gamepadEvent, focusedIndex, onResume]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -73,7 +96,7 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
             </div>
 
             <div className="mt-6 text-[11px] font-mono text-cyan-400/60 tracking-widest">
-                [P] / [ESC] POUR REPRENDRE • [↑/↓] NAVIGUER • [ENTER] VALIDER
+                [P] / [ESC] / [OPTIONS] / [○] REPRENDRE • [↑/↓] / STICK NAVIGUER • [ENTER] / [✕] VALIDER
             </div>
         </div>
     );

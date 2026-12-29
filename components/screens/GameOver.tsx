@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Skull, Zap, RotateCcw, Trophy, Award } from 'lucide-react';
 import { highScoreService, RecordScoreResult } from '../../services/highScoreService';
+import type { GamepadNavEvent } from '../../App';
 
 interface GameOverProps {
     score: number;
@@ -11,6 +12,7 @@ interface GameOverProps {
     pilotName?: string;
     pilotId?: string;
     maxCombo?: number;
+    gamepadEvent?: GamepadNavEvent | null;
 }
 
 export const GameOver: React.FC<GameOverProps> = ({
@@ -22,9 +24,20 @@ export const GameOver: React.FC<GameOverProps> = ({
     pilotName = 'GUEST PILOT',
     pilotId = 'guest_pilot',
     maxCombo = 1,
+    gamepadEvent,
 }) => {
     const [recordResult, setRecordResult] = useState<RecordScoreResult | null>(null);
     const recordedRef = useRef(false);
+    const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
+
+    useEffect(() => {
+        if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
+        lastSeqRef.current = gamepadEvent.seq;
+        const { confirm, cancel, pause } = gamepadEvent.actions;
+        if (confirm || cancel || pause) {
+            onRestart();
+        }
+    }, [gamepadEvent, onRestart]);
 
     useEffect(() => {
         if (recordedRef.current) return;
@@ -85,10 +98,13 @@ export const GameOver: React.FC<GameOverProps> = ({
 
             <button
                 onClick={onRestart}
-                className="flex items-center gap-2 px-8 py-3 bg-red-700 hover:bg-red-600 text-white text-lg font-bold rounded transition-all border border-red-500"
+                className="flex items-center gap-2 px-8 py-3 bg-red-700 hover:bg-red-600 text-white text-lg font-bold rounded transition-all border border-red-500 ring-2 ring-red-400/70"
             >
                 <RotateCcw className="w-5 h-5" /> REBOOT SYSTEMS
             </button>
+            <div className="mt-4 text-xs font-mono text-red-200/70 tracking-widest">
+                ► SPACE / ✕ / ○ FOR MENU
+            </div>
         </div>
     );
 };
