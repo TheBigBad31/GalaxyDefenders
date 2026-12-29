@@ -44,8 +44,29 @@ export function useGamepadMenuNav({
     useEffect(() => {
         if (!enabled) return;
 
-        // Avoid re-triggering from a button that was still held on screen transition
-        prevStateRef.current = createGamepadPrevState();
+        // Seed prevStateRef with currently held buttons so a button still pressed
+        // across a screen transition (e.g. Options on PLAYING->PAUSED, ✕/○ on GAME_OVER)
+        // never triggers a false rising edge on the first animation frame.
+        const seedPrev = createGamepadPrevState();
+        let seedConnectionChanged = false;
+        const seedNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const seedInput = getInputState(
+            EMPTY_KEYS,
+            seedPrev,
+            (connected) => {
+                lastConnectedRef.current = connected;
+                seedConnectionChanged = true;
+            },
+            lastConnectedRef.current,
+            seedNow,
+            inputStateRef.current
+        );
+        prevStateRef.current = seedPrev;
+        if (seedConnectionChanged || seedInput.gamepadModel !== lastModelRef.current) {
+            lastModelRef.current = seedInput.gamepadModel;
+            onConnectionChangeRef.current?.(seedInput.gamepadConnected, seedInput.gamepadModel);
+        }
+
         let rafId = 0;
 
         const tick = (nowMs: number) => {

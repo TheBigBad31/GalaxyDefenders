@@ -615,5 +615,78 @@ describe('PlayStation Gamepad Input System', () => {
             expect(callbacks.onTogglePause).toHaveBeenCalledTimes(2);
             expect(callbacks.onTogglePause).toHaveBeenLastCalledWith(GameState.PLAYING);
         });
+
+        it('suppresses parasitic fire/shield when entering PLAYING with ✕ or ○ still held', () => {
+            const { engine } = createEngineForTest();
+            engine.gameState = GameState.SHIP_SELECT;
+
+            // Transition to PLAYING while Cross (0 = confirm/fire) and Circle (1 = cancel/shield) are still held
+            setNavigatorGamepads([makeMockGamepad({ buttons: { 0: true, 1: true } })]);
+            (engine as any).update(16.67); // SHIP_SELECT frame
+
+            engine.gameState = GameState.PLAYING;
+            (engine as any).update(16.67); // Frame 1 of PLAYING — held buttons must be suppressed
+            expect((engine as any).inputState.fire).toBe(false);
+            expect((engine as any).inputState.shield).toBe(false);
+
+            // Still held on Frame 2 -> still suppressed
+            (engine as any).update(16.67);
+            expect((engine as any).inputState.fire).toBe(false);
+            expect((engine as any).inputState.shield).toBe(false);
+
+            // Release buttons -> latch clears
+            setNavigatorGamepads([makeMockGamepad()]);
+            (engine as any).update(16.67);
+            expect((engine as any).inputState.fire).toBe(false);
+            expect((engine as any).inputState.shield).toBe(false);
+
+            // Fresh press -> fires and shields normally
+            setNavigatorGamepads([makeMockGamepad({ buttons: { 0: true, 1: true } })]);
+            (engine as any).update(16.67);
+            expect((engine as any).inputState.fire).toBe(true);
+            expect((engine as any).inputState.shield).toBe(true);
+        });
+
+        it('handles navigator.getGamepads() throwing SecurityError without runtime error', () => {
+            Object.defineProperty(globalThis, 'navigator', {
+                configurable: true,
+                writable: true,
+                value: {
+                    getGamepads: () => {
+                        throw new Error('SecurityError: gamepad blocked by Permissions-Policy');
+                    },
+                },
+            });
+
+            const prev = createGamepadPrevState();
+            const setConnected = vi.fn();
+            expect(() => getInputState({ Space: true }, prev, setConnected, false, 100)).not.toThrow();
+            const state = getInputState({ Space: true }, prev, setConnected, false, 116);
+            expect(state.source).toBe('KEYBOARD');
+            expect(state.fire).toBe(true);
+            expect(state.gamepadConnected).toBe(false);
+        });
+
+        it('seeding prevGamepadState suppresses false rising edge on held Options/Cross/Circle', () => {
+            // Simulates useGamepadMenuNav seeding prevState when transitioning PLAYING -> PAUSED / GAME_OVER
+            setNavigatorGamepads([makeMockGamepad({ buttons: { 0: true, 1: true, 9: true } })]);
+            const seededPrev = createGamepadPrevState();
+            const out = createInputState();
+            // Seed sample (discarded)
+            getInputState({}, seededPrev, vi.fn(), false, 100, out);
+
+            // First animation frame while buttons are still held -> no false rising edge
+            const frame1 = getInputState({}, seededPrev, vi.fn(), true, 116, out);
+            expect(frame1.justPressed.confirm).toBe(false);
+            expect(frame1.justPressed.cancel).toBe(false);
+            expect(frame1.justPressed.pause).toBe(false);
+
+            // Release then press Options again -> clean rising edge
+            setNavigatorGamepads([makeMockGamepad()]);
+            getInputState({}, seededPrev, vi.fn(), true, 132, out);
+            setNavigatorGamepads([makeMockGamepad({ buttons: { 9: true } })]);
+            const frame3 = getInputState({}, seededPrev, vi.fn(), true, 148, out);
+            expect(frame3.justPressed.pause).toBe(true);
+        });
     });
 });

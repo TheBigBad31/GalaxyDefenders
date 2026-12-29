@@ -170,6 +170,9 @@ export const decodeHatSwitch = (hatValue: number): { x: -1 | 0 | 1; y: -1 | 0 | 
     return dir ? { x: dir.x, y: dir.y } : { x: 0, y: 0 };
 };
 
+const isButtonPressed = (buttons: readonly GamepadButton[], idx: number): boolean =>
+    Boolean(buttons[idx]?.pressed);
+
 const isTriggerButtonPressed = (btn: GamepadButton | undefined): boolean => {
     if (!btn) return false;
     return btn.pressed || btn.value > TRIGGER_THRESHOLD;
@@ -219,10 +222,14 @@ export const getInputState = (
     const now = nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const prev = prevGamepadState as GamepadPrevState;
 
-    const gamepads =
-        typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
-            ? navigator.getGamepads()
-            : null;
+    let gamepads: (Gamepad | null)[] | null = null;
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        try {
+            gamepads = navigator.getGamepads() as (Gamepad | null)[];
+        } catch {
+            gamepads = null;
+        }
+    }
 
     let isConnected = false;
     let detectedModel: GamepadModel = null;
@@ -273,15 +280,14 @@ export const getInputState = (
             let dpadY = 0;
 
             if (buttons) {
-                const btnPressed = (idx: number): boolean => Boolean(buttons[idx]?.pressed);
-                const cross = btnPressed(0);   // ✕
-                const circle = btnPressed(1);  // ○
-                const square = btnPressed(2);  // □
-                const l1 = btnPressed(4);      // L1
-                const r1 = btnPressed(5);      // R1
+                const cross = isButtonPressed(buttons, 0);   // ✕
+                const circle = isButtonPressed(buttons, 1);  // ○
+                const square = isButtonPressed(buttons, 2);  // □
+                const l1 = isButtonPressed(buttons, 4);      // L1
+                const r1 = isButtonPressed(buttons, 5);      // R1
                 let l2 = isTriggerButtonPressed(buttons[6]); // L2 (analog)
                 let r2 = isTriggerButtonPressed(buttons[7]); // R2 (analog)
-                const options = btnPressed(9); // Options
+                const options = isButtonPressed(buttons, 9); // Options
 
                 // Non-standard fallback: L2 / R2 on axes[3] / axes[4] (Firefox/Linux/Bluetooth)
                 if (!isStandard && axes && axes.length >= 5) {
@@ -315,10 +321,10 @@ export const getInputState = (
                 if (r1) rawNextTab = true;
 
                 // Standard D-pad buttons (12: Up, 13: Down, 14: Left, 15: Right)
-                if (btnPressed(14)) dpadX -= 1;
-                if (btnPressed(15)) dpadX += 1;
-                if (btnPressed(12)) dpadY -= 1;
-                if (btnPressed(13)) dpadY += 1;
+                if (isButtonPressed(buttons, 14)) dpadX -= 1;
+                if (isButtonPressed(buttons, 15)) dpadX += 1;
+                if (isButtonPressed(buttons, 12)) dpadY -= 1;
+                if (isButtonPressed(buttons, 13)) dpadY += 1;
 
                 // Track any button press for audio unlock
                 if (!anyButtonPressed) {
