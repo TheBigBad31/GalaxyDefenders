@@ -292,33 +292,15 @@ const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas:
     }
     ctx.restore();
 
-    // Layer 3: Multi-depth Starfield (batched: small stars first, then glowing foreground streaks in one lighter pass)
-    ctx.fillStyle = '#e2e8f0';
+    // Layer 3: Multi-depth Starfield (discrete low-luminance dots, no streaks or glow to keep projectiles readable)
     for (let i = 0; i < stars.length; i++) {
         const star = stars[i];
-        if (star.size > 2) continue;
-        const pulse = Math.sin(gameTime * 0.06 + star.x) * 0.25 + 0.75;
-        ctx.globalAlpha = star.alpha * pulse;
-        ctx.fillRect(star.x, star.y, star.size, star.size);
+        const pulse = Math.sin(gameTime * 0.04 + star.x) * 0.15 + 0.85;
+        const size = Math.min(star.size, 2.2);
+        ctx.fillStyle = star.speed > 3 ? '#cbd5e1' : star.speed > 1.2 ? '#94a3b8' : '#64748b';
+        ctx.globalAlpha = Math.min(0.45, Math.max(0.15, star.alpha * pulse));
+        ctx.fillRect(star.x, star.y, size, size);
     }
-
-    const prevOp = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < stars.length; i++) {
-        const star = stars[i];
-        if (star.size <= 2) continue;
-        const pulse = Math.sin(gameTime * 0.06 + star.x) * 0.25 + 0.75;
-        const starAlpha = star.alpha * pulse;
-        const glowColor = star.speed > 3 ? '#22d3ee' : '#e879f9';
-        const r = star.size * 2.8;
-        ctx.globalAlpha = 0.45 * starAlpha;
-        ctx.drawImage(getGlowSprite(glowColor), star.x + star.size * 0.5 - r, star.y + star.size * 0.5 - r, r * 2, r * 2);
-        ctx.globalAlpha = starAlpha;
-        ctx.fillStyle = star.speed > 3 ? '#bae6fd' : '#f5d0fe';
-        const streakH = star.size + star.speed * 3.8;
-        ctx.fillRect(star.x, star.y, star.size * 0.85, streakH);
-    }
-    ctx.globalCompositeOperation = prevOp;
     ctx.globalAlpha = 1;
 };
 
