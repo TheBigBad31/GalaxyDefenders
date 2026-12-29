@@ -1,10 +1,11 @@
 import React from 'react';
-import { Component, Terminal, Volume2, Volume1, VolumeX, Cpu, Pause, Play, HelpCircle } from 'lucide-react';
+import { Component, Terminal, Volume2, Volume1, VolumeX, Cpu, Pause, Play, HelpCircle, Gamepad2 } from 'lucide-react';
 import { ShipBlueprint } from './ShipBlueprint';
 import { GameState, PlayerStats, ShipConfig } from '../types';
 import { UserProfile, authService } from '../services/authService';
 import { PlayerProfileBadge } from './ui/PlayerProfileBadge';
 import { ComboState } from '../systems/combo';
+import { GamepadModel } from '../systems/input';
 
 interface SidePanelProps {
     playerStats: PlayerStats;
@@ -24,11 +25,20 @@ interface SidePanelProps {
     onOpenHelp?: () => void;
     user?: UserProfile;
     shipId?: string;
+    gamepadConnected?: boolean;
+    gamepadModel?: GamepadModel;
 }
+
+const getGamepadShortLabel = (model?: GamepadModel): string => {
+    if (model === 'DUALSENSE') return 'DUALSENSE';
+    if (model === 'DUALSHOCK4') return 'DUALSHOCK 4';
+    return 'MANETTE';
+};
 
 export const SidePanel: React.FC<SidePanelProps> = ({
     playerStats, score, combo, level, hp, maxHp, shieldEnergy, missileProgress,
-    volumeLevel, onCheat, onToggleVolume, selectedShip, gameState, onTogglePause, onOpenHelp, user, shipId
+    volumeLevel, onCheat, onToggleVolume, selectedShip, gameState, onTogglePause, onOpenHelp, user, shipId,
+    gamepadConnected = false, gamepadModel = null
 }) => {
     const currentUser = user || authService.getCurrentUser();
     
@@ -76,6 +86,49 @@ export const SidePanel: React.FC<SidePanelProps> = ({
                 </div>
             )}
             
+            {/* Persistent Gamepad Connection Indicator */}
+            <div
+                data-testid="gamepad-status-indicator"
+                role="status"
+                aria-live="polite"
+                title={
+                    gamepadConnected
+                        ? `${getGamepadShortLabel(gamepadModel)} connectée`
+                        : "Aucune manette détectée — branchez une manette et appuyez sur un bouton"
+                }
+                className={`mx-2 mb-2 px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[10px] font-hud transition-colors ${
+                    gamepadConnected
+                        ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.18)]'
+                        : 'bg-[#0c081d]/90 border-slate-700/60 text-slate-400'
+                }`}
+            >
+                <div className="flex items-center gap-2 min-w-0">
+                    <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                            gamepadConnected
+                                ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)] animate-pulse'
+                                : 'bg-slate-600'
+                        }`}
+                    />
+                    <Gamepad2
+                        size={14}
+                        className={gamepadConnected ? 'text-emerald-400 shrink-0' : 'text-slate-500 shrink-0'}
+                    />
+                    <span className="font-bold tracking-wider truncate">
+                        {gamepadConnected ? getGamepadShortLabel(gamepadModel) : 'MANETTE'}
+                    </span>
+                </div>
+                <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider shrink-0 ${
+                        gamepadConnected
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                            : 'bg-slate-800/80 text-slate-400 border border-slate-700/60'
+                    }`}
+                >
+                    {gamepadConnected ? 'CONNECTÉE' : 'ABSENTE'}
+                </span>
+            </div>
+
             {/* Footer / Utility Panel */}
             <div className="bg-[#0c081d]/95 p-3 border-t border-cyan-500/25 flex justify-between items-center text-[10px] font-hud text-cyan-300/80">
                 <div className="flex items-center gap-2">
