@@ -19,15 +19,15 @@ export const getHitbox = (entity: any) => {
     // 2. ALIENS
     else if (entity.type) {
         const t = entity.type as AlienType;
-        if ([AlienType.SCOUT, AlienType.FIGHTER, AlienType.INTERCEPTOR, AlienType.KAMIKAZE, AlienType.JELLYFISH, AlienType.ELITE].includes(t)) {
+        if ([AlienType.SCOUT, AlienType.FIGHTER, AlienType.INTERCEPTOR, AlienType.KAMIKAZE, AlienType.JELLYFISH].includes(t)) {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.SMALL_REDUCTION;
-        } else if ([AlienType.BOSS, AlienType.MINI_DREADNOUGHT, AlienType.MOTHERSHIP, AlienType.SUPREME_MOTHERSHIP, AlienType.ARTILLERY, AlienType.SUPREME_ARTILLERY, AlienType.UFO].includes(t)) {
+        } else if ([AlienType.BOSS, AlienType.MINI_DREADNOUGHT, AlienType.MOTHERSHIP, AlienType.SUPREME_MOTHERSHIP, AlienType.ARTILLERY, AlienType.SUPREME_ARTILLERY, AlienType.ELITE, AlienType.UFO].includes(t)) {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
             reductionY = ENEMY_BALANCE.ALIEN_HITBOX.LARGE_REDUCTION;
         } else {
             reductionX = ENEMY_BALANCE.ALIEN_HITBOX.DEFAULT_REDUCTION;
-            reductionY = 0.20;
+            reductionY = ENEMY_BALANCE.ALIEN_HITBOX.DEFAULT_REDUCTION;
         }
     }
     // 3. PROJECTILES

@@ -8,12 +8,12 @@ export const CANVAS_HEIGHT = 820;
 // --- CENTRALIZED BALANCING CONFIGURATION ---
 
 export const PLAYER_BALANCE = {
-    SPEED: 3.2,
+    SPEED: 5.4,
     MAX_HP: 500,
     INITIAL_SHIELD: 100,
     HITBOX: {
-        X_REDUCTION: 0.35, // 35% smaller width for collision
-        Y_REDUCTION: 0.25  // 25% smaller height for collision
+        X_REDUCTION: 0.42, // Fair-play Raiden cockpit hitbox
+        Y_REDUCTION: 0.36
     },
     SHIELD: {
         MAX_ENERGY: 100,
@@ -34,16 +34,16 @@ export const WEAPON_BALANCE = {
     // BEAM (Primary - Precision)
     BEAM: {
         DAMAGE: 1.6,
-        SPEED: 5.5,
+        SPEED: 9.5,
         // Cooldowns per level: [Lvl 0..Lvl 5]
-        COOLDOWNS: [24, 21, 19, 17, 15, 13],
+        COOLDOWNS: [18, 16, 14, 13, 11, 10],
         PROJECTILES: [1, 1, 2, 2, 3, 4]
     },
     // SPREAD (Crowd Control)
     SPREAD: {
         DAMAGE: 0.65,
-        SPEED: 5.5,
-        COOLDOWN: 24,
+        SPEED: 8.8,
+        COOLDOWN: 19,
         MAX_PAIRS: 5,
         BASE_ANGLE: 0.22,
         ANGLE_INCREMENT: 0.10
@@ -84,12 +84,12 @@ export const WEAPON_BALANCE = {
 };
 
 export const ENEMY_BALANCE = {
-    BASE_SPEED: 0.20,
-    BULLET_SPEED: 5.5,
+    BASE_SPEED: 0.95,
+    BULLET_SPEED: 5.8,
     ALIEN_HITBOX: {
-        SMALL_REDUCTION: 0.4,
-        LARGE_REDUCTION: 0.15,
-        DEFAULT_REDUCTION: 0.25
+        SMALL_REDUCTION: 0.28,
+        LARGE_REDUCTION: 0.16,
+        DEFAULT_REDUCTION: 0.22
     }
 };
 
@@ -166,7 +166,7 @@ export const DIFFICULTY_SCALE = {
   hpCap: 5.0,
   bossHpLevelMultiplier: 0.45,
   hpMultiplier: 0.35,
-  spawnRateReduction: 35,
+  spawnRateReduction: 25,
   levelBonus: 500
 };
 
@@ -208,9 +208,9 @@ export const getWaveFreezeThreshold = (level: number): number => {
 };
 
 export const WAVE_CONFIG = {
-  baseInterval: 600, // 10 Seconds (60fps)
-  minInterval: 120,  // Minimum 2 Seconds cap
-  emptyClearInterval: 90, // 1.5 Seconds when screen cleared
+  baseInterval: 270, // 4.5 Seconds (60fps) — Raiden arcade tempo
+  minInterval: 90,   // Minimum 1.5 Seconds cap
+  emptyClearInterval: 45, // 0.75 Seconds when screen cleared
   wavesPerLevel: 15, 
   maxAliensBase: 14,  
   maxAliensInc: 2    
@@ -219,18 +219,20 @@ export const WAVE_CONFIG = {
 export const BOSS_SCORE_THRESHOLD = 9999999; 
 
 export const PLAYER_SIZE = { width: 64, height: 64 };
-export const ALIEN_SIZE = { width: 36, height: 36 };
-export const INTERCEPTOR_SIZE = { width: 40, height: 36 };
-export const BEAM_CORVETTE_SIZE = { width: 48, height: 44 };
-export const MINELAYER_SIZE = { width: 44, height: 40 };
-export const GUNNER_SIZE = { width: 48, height: 40 }; 
-export const ARTILLERY_SIZE = { width: 60, height: 50 }; 
-export const ELITE_SIZE = { width: 64, height: 64 };
-export const MOTHERSHIP_SIZE = { width: 90, height: 50 }; 
-export const MINI_DREADNOUGHT_SIZE = { width: 76, height: 64 };
-export const KAMIKAZE_SIZE = { width: 20, height: 20 }; 
-export const BOSS_SIZE = { width: 120, height: 100 };
-export const UFO_SIZE = { width: 60, height: 30 };
+export const ALIEN_SIZE = { width: 56, height: 56 };
+export const INTERCEPTOR_SIZE = { width: 62, height: 56 };
+export const BEAM_CORVETTE_SIZE = { width: 78, height: 72 };
+export const MINELAYER_SIZE = { width: 72, height: 66 };
+export const GUNNER_SIZE = { width: 76, height: 66 }; 
+export const ARTILLERY_SIZE = { width: 96, height: 80 }; 
+export const ELITE_SIZE = { width: 92, height: 92 };
+export const MOTHERSHIP_SIZE = { width: 138, height: 84 }; 
+export const MINI_DREADNOUGHT_SIZE = { width: 124, height: 104 };
+export const KAMIKAZE_SIZE = { width: 32, height: 32 }; 
+export const SUPREME_ARTILLERY_SIZE = { width: 196, height: 156 };
+export const SUPREME_MOTHERSHIP_SIZE = { width: 220, height: 132 };
+export const BOSS_SIZE = { width: 224, height: 186 };
+export const UFO_SIZE = { width: 84, height: 44 };
 export const BULLET_SIZE = { width: 6, height: 16 };
 export const BULLET_HOMING_SPEED = 2.5;
 
@@ -256,28 +258,28 @@ export const POWERUP_CYCLES: Record<PowerUpCategory, PowerUpType[]> = {
 };
 
 export const ALIEN_CONFIGS: Record<AlienType, AlienConfig> = {
-  [AlienType.SCOUT]: { hp: 2, score: 50, color: '#d946ef', speed: 0.5, bulletSpeed: 2.8, fireChance: 0.005 }, 
-  [AlienType.FIGHTER]: { hp: 3, score: 100, color: '#22d3ee', speed: 0.5, bulletSpeed: 3.2, fireChance: 0.007 },
-  [AlienType.INTERCEPTOR]: { hp: 4, score: 250, color: '#ec4899', speed: 0.75, bulletSpeed: 4.6, fireChance: 0.009 },
-  [AlienType.ASSAULT]: { hp: 6, score: 200, color: '#a3e635', speed: 0.35, bulletSpeed: 2.6, fireChance: 0.006, damagedColor: '#fef08a' },
-  [AlienType.REFLECTOR]: { hp: 5, score: 300, color: '#94a3b8', speed: 0.35, bulletSpeed: 2.4, fireChance: 0.006, shieldHp: 5 },
-  [AlienType.GUNNER]: { hp: 22, score: 800, color: '#f97316', speed: 0.2, bulletSpeed: 4.2, fireChance: 0.007 }, 
-  [AlienType.SNIPER]: { hp: 4, score: 400, color: '#7c3aed', speed: 0.5, bulletSpeed: 11.0, fireChance: 0.0 }, 
-  [AlienType.BEAM_CORVETTE]: { hp: 14, score: 650, color: '#ef4444', speed: 0.35, bulletSpeed: 0, fireChance: 0 },
-  [AlienType.MINELAYER]: { hp: 12, score: 550, color: '#fbbf24', speed: 0.3, bulletSpeed: 0.9, fireChance: 0 },
-  [AlienType.ELITE]: { hp: 28, score: 1000, color: '#facc15', speed: 0.2, bulletSpeed: 3.0, fireChance: 0.008, damagedColor: '#fca5a5' },
+  [AlienType.SCOUT]: { hp: 2, score: 50, color: '#d946ef', speed: 1.65, bulletSpeed: 3.1, fireChance: 0.005 }, 
+  [AlienType.FIGHTER]: { hp: 3, score: 100, color: '#22d3ee', speed: 1.55, bulletSpeed: 3.5, fireChance: 0.007 },
+  [AlienType.INTERCEPTOR]: { hp: 4, score: 250, color: '#ec4899', speed: 2.15, bulletSpeed: 4.8, fireChance: 0.009 },
+  [AlienType.ASSAULT]: { hp: 6, score: 200, color: '#a3e635', speed: 1.15, bulletSpeed: 2.9, fireChance: 0.006, damagedColor: '#fef08a' },
+  [AlienType.REFLECTOR]: { hp: 5, score: 300, color: '#94a3b8', speed: 1.05, bulletSpeed: 2.6, fireChance: 0.006, shieldHp: 5 },
+  [AlienType.GUNNER]: { hp: 22, score: 800, color: '#f97316', speed: 0.95, bulletSpeed: 4.4, fireChance: 0.007 }, 
+  [AlienType.SNIPER]: { hp: 4, score: 400, color: '#7c3aed', speed: 1.35, bulletSpeed: 11.0, fireChance: 0.0 }, 
+  [AlienType.BEAM_CORVETTE]: { hp: 14, score: 650, color: '#ef4444', speed: 1.05, bulletSpeed: 0, fireChance: 0 },
+  [AlienType.MINELAYER]: { hp: 12, score: 550, color: '#fbbf24', speed: 0.95, bulletSpeed: 0.9, fireChance: 0 },
+  [AlienType.ELITE]: { hp: 28, score: 1000, color: '#facc15', speed: 1.10, bulletSpeed: 3.2, fireChance: 0.008, damagedColor: '#fca5a5' },
   
-  [AlienType.MOTHERSHIP]: { hp: 60, score: 2000, color: '#a855f7', speed: 0.2, bulletSpeed: 1.9, fireChance: 0 }, 
-  [AlienType.ARTILLERY]: { hp: 55, score: 1500, color: '#10b981', speed: 0.2, bulletSpeed: 2.4, fireChance: 0.005 },
-  [AlienType.MINI_DREADNOUGHT]: { hp: 85, score: 2500, color: '#ea580c', speed: 0.18, bulletSpeed: 4.2, fireChance: 0 },
+  [AlienType.MOTHERSHIP]: { hp: 60, score: 2000, color: '#a855f7', speed: 0.65, bulletSpeed: 2.1, fireChance: 0 }, 
+  [AlienType.ARTILLERY]: { hp: 55, score: 1500, color: '#10b981', speed: 0.65, bulletSpeed: 2.6, fireChance: 0.005 },
+  [AlienType.MINI_DREADNOUGHT]: { hp: 85, score: 2500, color: '#ea580c', speed: 0.60, bulletSpeed: 4.4, fireChance: 0 },
   
-  [AlienType.SUPREME_MOTHERSHIP]: { hp: 280, score: 5000, color: '#a855f7', speed: 0.12, bulletSpeed: 1.8, fireChance: 0.02 }, 
-  [AlienType.SUPREME_ARTILLERY]: { hp: 317, score: 6000, color: '#059669', speed: 0.12, bulletSpeed: 2.5, fireChance: 0.01 }, 
-  [AlienType.BOSS]: { hp: 379, score: 10000, color: '#ea580c', speed: 0.12, bulletSpeed: 4.2, fireChance: 0.08, damagedColor: '#fbbf24' },
+  [AlienType.SUPREME_MOTHERSHIP]: { hp: 280, score: 5000, color: '#a855f7', speed: 0.45, bulletSpeed: 2.0, fireChance: 0.02 }, 
+  [AlienType.SUPREME_ARTILLERY]: { hp: 317, score: 6000, color: '#059669', speed: 0.45, bulletSpeed: 2.7, fireChance: 0.01 }, 
+  [AlienType.BOSS]: { hp: 379, score: 10000, color: '#ea580c', speed: 0.45, bulletSpeed: 4.4, fireChance: 0.08, damagedColor: '#fbbf24' },
 
-  [AlienType.KAMIKAZE]: { hp: 1, score: 50, color: '#ef4444', speed: 2.0, bulletSpeed: 0, fireChance: 0 }, 
-  [AlienType.JELLYFISH]: { hp: 5, score: 500, color: '#e879f9', speed: 0.3, bulletSpeed: 2.0, fireChance: 0.006 },
-  [AlienType.UFO]: { hp: 15, score: 1000, color: '#06b6d4', speed: 0.8, bulletSpeed: 0, fireChance: 0 },
+  [AlienType.KAMIKAZE]: { hp: 1, score: 50, color: '#ef4444', speed: 2.8, bulletSpeed: 0, fireChance: 0 }, 
+  [AlienType.JELLYFISH]: { hp: 5, score: 500, color: '#e879f9', speed: 1.05, bulletSpeed: 2.2, fireChance: 0.006 },
+  [AlienType.UFO]: { hp: 15, score: 1000, color: '#06b6d4', speed: 1.6, bulletSpeed: 0, fireChance: 0 },
 };
 
 export const COLORS = {

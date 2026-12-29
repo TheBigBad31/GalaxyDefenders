@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SpatialGrid } from '../systems/collisions/SpatialGrid';
-import { checkCollision } from '../systems/collisions/utils';
+import { checkCollision, getHitbox } from '../systems/collisions/utils';
 import { AlienFactory } from '../systems/aliens/factory';
 import { AlienEntity } from '../systems/aliens/entity';
 import { Alien, AlienType } from '../types';
@@ -53,6 +53,20 @@ describe('checkCollision', () => {
         const c = { pos: { x: 100, y: 100 }, width: 20, height: 20 };
         expect(checkCollision(a, b)).toBe(true);
         expect(checkCollision(a, c)).toBe(false);
+    });
+
+    it('shrinks player and alien hitboxes for fair-play shmup collisions', () => {
+        const player = { id: 'player', pos: { x: 100, y: 100 }, width: 64, height: 64 };
+        const pBox = getHitbox(player);
+        expect(pBox.width).toBeLessThan(64);
+        expect(pBox.height).toBeLessThan(64);
+
+        const scout = makeAlien(AlienType.SCOUT, 200, 200);
+        scout.width = 56;
+        scout.height = 56;
+        const sBox = getHitbox(scout);
+        expect(sBox.width).toBeLessThan(56);
+        expect(sBox.height).toBeLessThan(56);
     });
 });
 

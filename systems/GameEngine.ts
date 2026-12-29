@@ -80,7 +80,7 @@ export class GameEngine {
     
     // Wave Management
     private wave: number = 0;
-    private waveTimer: number = 60;
+    private waveTimer: number = 30;
     private wavesSinceLastPowerUpDrop: number = 0;
     
     // Loop & Time
@@ -177,7 +177,7 @@ export class GameEngine {
     private createDefaultPlayer(): Player {
         return {
             id: 'player', shipId: 'MATTEWS',
-            pos: { x: CANVAS_WIDTH / 2 - PLAYER_SIZE.width / 2, y: CANVAS_HEIGHT - 60 },
+            pos: { x: CANVAS_WIDTH / 2 - PLAYER_SIZE.width / 2, y: CANVAS_HEIGHT - 110 },
             width: PLAYER_SIZE.width, height: PLAYER_SIZE.height, color: '#0ea5e9',
             active: true, velocity: 1.0,
             beamTimer: 0, spreadTimer: 0, flameTimer: 0, sidewinderTimer: 0,
@@ -280,7 +280,7 @@ export class GameEngine {
         this.player = {
             id: 'player', 
             shipId: selectedShip.id,
-            pos: { x: CANVAS_WIDTH / 2 - w / 2, y: CANVAS_HEIGHT - 60 },
+            pos: { x: CANVAS_WIDTH / 2 - w / 2, y: CANVAS_HEIGHT - 110 },
             width: w, 
             height: h, 
             color: PALETTES[selectedShip.paletteKey as keyof typeof PALETTES]?.['3'] || '#0ea5e9',
@@ -300,7 +300,7 @@ export class GameEngine {
 
         this.level = 1;
         this.wave = 0;
-        this.waveTimer = 60;
+        this.waveTimer = 30;
         this.wavesSinceLastPowerUpDrop = 0;
         this.score = 0;
         this.gameTime = 0;

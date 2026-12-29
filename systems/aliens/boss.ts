@@ -68,8 +68,8 @@ export class BossAlien extends AlienEntity {
 
         if (this.isGatlingFiring && (leftTurretActive || rightTurretActive) && gameTime % gatlingCadence === 0) {
             const gunOffsets: number[] = [];
-            if (leftTurretActive) gunOffsets.push(10, 40);
-            if (rightTurretActive) gunOffsets.push(this.width - 40, this.width - 10);
+            if (leftTurretActive) gunOffsets.push(this.width * 0.09, this.width * 0.25);
+            if (rightTurretActive) gunOffsets.push(this.width * 0.75, this.width * 0.91);
 
             const speed = 4.2 * bulletMult;
             for (let i = 0; i < gunOffsets.length; i++) {
