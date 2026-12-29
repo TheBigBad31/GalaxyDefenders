@@ -206,9 +206,9 @@ export class GameEngine {
             this.stars.push({
                 x: Math.random() * CANVAS_WIDTH,
                 y: Math.random() * CANVAS_HEIGHT,
-                size: isForeground ? 2.5 : isMidground ? 1.5 : 1,
+                size: isForeground ? 2.0 : isMidground ? 1.4 : 1,
                 speed: isForeground ? Math.random() * 2.5 + 3.2 : isMidground ? Math.random() * 1.2 + 1.4 : Math.random() * 0.5 + 0.5,
-                alpha: isForeground ? Math.random() * 0.3 + 0.7 : isMidground ? Math.random() * 0.4 + 0.45 : Math.random() * 0.35 + 0.25
+                alpha: isForeground ? Math.random() * 0.13 + 0.32 : isMidground ? Math.random() * 0.12 + 0.22 : Math.random() * 0.1 + 0.15
             });
         }
         this.nebulas = [];
