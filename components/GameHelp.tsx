@@ -119,7 +119,7 @@ export const GameHelp: React.FC<GameHelpProps> = ({ onClose, gamepadEvent }) => 
     }, [gamepadEvent, onClose]);
 
     return (
-        <div className="absolute inset-0 bg-black/95 z-20 rounded-lg p-6 flex flex-col overflow-hidden border-2 border-cyan-900">
+        <div className="absolute inset-0 bg-black/95 z-40 rounded-lg p-6 flex flex-col overflow-hidden border-2 border-cyan-900">
             <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-2">
                 <h2 className="text-2xl font-bold text-cyan-400 flex items-center gap-3">
                     <HelpCircle /> DATABASE

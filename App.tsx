@@ -66,7 +66,13 @@ const App: React.FC = () => {
     // Initialiser Google Identity Services en arrière-plan sans bloquer
     authService.initGoogleIdentity();
 
-    return () => unsubscribe();
+    useEffect(() => {
+    setGamepadEvent(null);
+  }, [gameState, showHelp]);
+
+  const screenGamepadEvent = showHelp ? null : gamepadEvent;
+
+  return () => unsubscribe();
   }, []);
 
   useGamepadMenuNav({
@@ -112,7 +118,13 @@ const App: React.FC = () => {
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    useEffect(() => {
+    setGamepadEvent(null);
+  }, [gameState, showHelp]);
+
+  const screenGamepadEvent = showHelp ? null : gamepadEvent;
+
+  return () => window.removeEventListener('keydown', handleKeyDown);
   }, [gameState, showHelp]);
 
   const toggleVolume = () => {
@@ -192,6 +204,12 @@ const App: React.FC = () => {
       setTimeout(() => setGameState(GameState.PLAYING), 0);
   };
 
+  useEffect(() => {
+    setGamepadEvent(null);
+  }, [gameState, showHelp]);
+
+  const screenGamepadEvent = showHelp ? null : gamepadEvent;
+
   return (
     <div className="min-h-screen lg:h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-2 lg:p-3 font-mono overflow-x-hidden lg:overflow-hidden">
       
@@ -219,6 +237,7 @@ const App: React.FC = () => {
                     setHp={setHp}
                     setMaxHp={setMaxHp}
                     setGamepadConnected={setGamepadConnected}
+                    setGamepadModel={setGamepadModel}
                     setShieldEnergy={setShieldEnergy}
                     setPlayerStats={setPlayerStats}
                     onCollectPowerUp={handlePowerUpCollection}
@@ -234,7 +253,7 @@ const App: React.FC = () => {
                         onHelp={() => setShowHelp(true)}
                         gamepadConnected={gamepadConnected}
                         gamepadModel={gamepadModel}
-                        gamepadEvent={gamepadEvent}
+                        gamepadEvent={screenGamepadEvent}
                         user={currentUser}
                     />
                 )}
@@ -245,14 +264,18 @@ const App: React.FC = () => {
                         ships={SHIPS}
                         onSelect={handleShipSelect}
                         onCancel={() => setGameState(GameState.MENU)}
-                        gamepadEvent={gamepadEvent}
+                        gamepadEvent={screenGamepadEvent}
+                        disabled={showHelp}
                     />
                 )}
 
                 {/* HELP / CODEX Overlay */}
                 {showHelp && (
                     <GameHelp
-                        onClose={() => setShowHelp(false)}
+                        onClose={() => {
+                            setShowHelp(false);
+                            setGamepadEvent(null);
+                        }}
                         gamepadEvent={gamepadEvent}
                     />
                 )}
@@ -266,7 +289,8 @@ const App: React.FC = () => {
                         onRestart={handleRestartFromPause}
                         onChangeShip={() => setGameState(GameState.SHIP_SELECT)}
                         onMainMenu={() => setGameState(GameState.MENU)}
-                        gamepadEvent={gamepadEvent}
+                        gamepadEvent={screenGamepadEvent}
+                        disabled={showHelp}
                     />
                 )}
 
@@ -280,7 +304,7 @@ const App: React.FC = () => {
                         shipId={selectedShip.id}
                         pilotName={currentUser.name}
                         pilotId={currentUser.id}
-                        gamepadEvent={gamepadEvent}
+                        gamepadEvent={screenGamepadEvent}
                     />
                 )}
 
@@ -291,7 +315,7 @@ const App: React.FC = () => {
                         level={level}
                         onRestart={handleRestartFromPause}
                         onMainMenu={() => setGameState(GameState.MENU)}
-                        gamepadEvent={gamepadEvent}
+                        gamepadEvent={screenGamepadEvent}
                     />
                 )}
         </div>

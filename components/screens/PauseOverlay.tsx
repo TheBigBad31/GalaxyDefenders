@@ -10,10 +10,11 @@ interface PauseOverlayProps {
     onChangeShip: () => void;
     onMainMenu: () => void;
     gamepadEvent?: GamepadNavEvent | null;
+    disabled?: boolean;
 }
 
 export const PauseOverlay: React.FC<PauseOverlayProps> = ({
-    score, level, onResume, onRestart, onChangeShip, onMainMenu, gamepadEvent
+    score, level, onResume, onRestart, onChangeShip, onMainMenu, gamepadEvent, disabled = false
 }) => {
     const [focusedIndex, setFocusedIndex] = useState(0);
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
@@ -46,6 +47,7 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
     }, [gamepadEvent, focusedIndex, onResume]);
 
     useEffect(() => {
+        if (disabled) return;
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
                 e.preventDefault();
@@ -60,7 +62,7 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [focusedIndex]);
+    }, [focusedIndex, disabled]);
 
     return (
         <div className="absolute inset-0 bg-gray-950/85 z-30 flex flex-col items-center justify-center p-8 backdrop-blur-md">

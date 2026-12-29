@@ -101,6 +101,10 @@ export class GameEngine {
     private lastGamepadConnected: boolean = false;
     private lastGamepadModel: GamepadModel = null;
     private audioUnlockedByGamepad: boolean = false;
+    private prevGameState: GameState = GameState.MENU;
+    private suppressFireUntilRelease: boolean = false;
+    private suppressShieldUntilRelease: boolean = false;
+    private suppressMissileUntilRelease: boolean = false;
 
     // UI Throttling
     private lastUiShield: number = -1;
@@ -275,9 +279,14 @@ export class GameEngine {
         playSound('SHIELD');
     };
     private handleGamepadDisconnected = () => {
-        const gps = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
-            ? navigator.getGamepads()
-            : null;
+        let gps: (Gamepad | null)[] | null = null;
+        if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+            try {
+                gps = navigator.getGamepads() as (Gamepad | null)[];
+            } catch {
+                gps = null;
+            }
+        }
         let stillConnected = false;
         let nextModel: GamepadModel = null;
         if (gps) {
@@ -443,6 +452,7 @@ export class GameEngine {
         if (input.justPressed.pause) {
             if (this.gameState === GameState.PLAYING) {
                 this.gameState = GameState.PAUSED;
+                this.prevGameState = GameState.PAUSED;
                 this.callbacks.onTogglePause?.(GameState.PAUSED);
                 return;
             } else if (this.gameState === GameState.PAUSED) {
@@ -454,7 +464,29 @@ export class GameEngine {
 
         if (this.gameState !== GameState.PLAYING) {
              // Handle menu navigation inputs if needed, though handled by React usually
+             this.prevGameState = this.gameState;
              return;
+        }
+
+        // Suppress actions already held across a transition into PLAYING
+        // (e.g. ✕ from ShipSelection, ○/✕ from PauseOverlay) until released once.
+        if (this.prevGameState !== GameState.PLAYING) {
+            this.prevGameState = GameState.PLAYING;
+            this.suppressFireUntilRelease = input.fire;
+            this.suppressShieldUntilRelease = input.shield;
+            this.suppressMissileUntilRelease = input.missile;
+        }
+        if (this.suppressFireUntilRelease) {
+            if (!input.fire) this.suppressFireUntilRelease = false;
+            else input.fire = false;
+        }
+        if (this.suppressShieldUntilRelease) {
+            if (!input.shield) this.suppressShieldUntilRelease = false;
+            else input.shield = false;
+        }
+        if (this.suppressMissileUntilRelease) {
+            if (!input.missile) this.suppressMissileUntilRelease = false;
+            else input.missile = false;
         }
 
         const nextCombo = tickCombo(this.combo);

@@ -9,9 +9,10 @@ interface ShipSelectionProps {
     onSelect: (ship: ShipConfig) => void;
     onCancel?: () => void;
     gamepadEvent?: GamepadNavEvent | null;
+    disabled?: boolean;
 }
 
-export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, onCancel, gamepadEvent }) => {
+export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, onCancel, gamepadEvent, disabled = false }) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
 
@@ -46,6 +47,7 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
     }, [gamepadEvent, ships, selectedIndex, onSelect, onCancel]);
 
     useEffect(() => {
+        if (disabled) return;
         const cols = 3;
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
@@ -75,7 +77,7 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [ships, selectedIndex, onSelect]);
+    }, [ships, selectedIndex, onSelect, disabled]);
 
     return (
     <div className="absolute inset-0 bg-[#05020f]/95 z-20 flex flex-col items-center justify-center p-4 lg:p-6 overflow-y-auto backdrop-blur-lg">
