@@ -130,10 +130,10 @@ describe('Section A — Scaling Curves & Wave Progression (W1–W15)', () => {
         expect(getEnemyFireCooldownMultiplier(1)).toBe(1.0);
         expect(getEnemyFireCooldownMultiplier(20)).toBe(0.60);
 
-        // Wave interval & freeze threshold (Raiden arcade tempo)
-        expect(getWaveInterval(1)).toBe(270);
-        expect(getWaveInterval(2)).toBe(245);
-        expect(getWaveInterval(30)).toBe(90);
+        // Wave interval & freeze threshold (readable arcade tempo)
+        expect(getWaveInterval(1)).toBe(360);
+        expect(getWaveInterval(2)).toBe(335);
+        expect(getWaveInterval(30)).toBe(150);
         expect(WAVE_CONFIG.emptyClearInterval).toBe(45);
         expect(getWaveFreezeThreshold(1)).toBe(16);
         expect(getWaveFreezeThreshold(3)).toBe(20);

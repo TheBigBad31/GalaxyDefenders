@@ -19,7 +19,7 @@ export interface AnchorPatternOptions {
 }
 
 const speedScaleFor = (level: number): number =>
-    Math.min(1.25, 0.95 + (getEnemySpeedMultiplier(level) - 1) * 0.45);
+    Math.min(0.95, 0.68 + (getEnemySpeedMultiplier(level) - 1) * 0.35);
 
 const defaultAnchorHeavy = (level: number): AlienType => {
     if (level <= 1) return AlienType.ELITE;
@@ -32,7 +32,7 @@ const defaultAnchorHeavy = (level: number): AlienType => {
 export const spawnCentralAnchor = (level: number, opts: AnchorPatternOptions = {}): Alien[] => {
     const wave = opts.wave ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
-    const holdDuration = opts.holdDuration ?? 210; // 3.5s at 60fps
+    const holdDuration = opts.holdDuration ?? 360; // 6.0s at 60fps
     const heavyType = opts.heavyType ?? defaultAnchorHeavy(level);
     const squadId = `anchor-central-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -114,7 +114,7 @@ export const spawnCentralAnchor = (level: number, opts: AnchorPatternOptions = {
 export const spawnFlankTurrets = (level: number, opts: AnchorPatternOptions = {}): Alien[] => {
     const wave = opts.wave ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
-    const holdDuration = opts.holdDuration ?? 215; // ~3.6s
+    const holdDuration = opts.holdDuration ?? 360; // 6.0s at 60fps
     const flankType = opts.flankType ?? (level >= 3 ? AlienType.BEAM_CORVETTE : level >= 2 ? AlienType.GUNNER : AlienType.ASSAULT);
     const squadId = `flank-turrets-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -183,8 +183,8 @@ export const spawnCruiserPass = (level: number, opts: AnchorPatternOptions = {})
         createPathState({
             patternId: 'CRUISER_PASS',
             delay: baseDelay,
-            enterSegments: [makeLineSegment({ x: startX, y: cruiseY }, { x: midX, y: cruiseY + 25 }, 160)],
-            exitSegments: [makeLineSegment({ x: midX, y: cruiseY + 25 }, { x: endX, y: cruiseY }, 160)],
+            enterSegments: [makeLineSegment({ x: startX, y: cruiseY }, { x: midX, y: cruiseY + 25 }, 210)],
+            exitSegments: [makeLineSegment({ x: midX, y: cruiseY + 25 }, { x: endX, y: cruiseY }, 210)],
             isAnchor: true,
             speedScale
         }),
@@ -209,7 +209,7 @@ export const spawnSniperBattery = (level: number, opts: AnchorPatternOptions = {
     const wave = opts.wave ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
     const count = opts.count ?? (level >= 3 ? 3 : 2);
-    const holdDuration = opts.holdDuration ?? 210; // Enough for 1 full Aim (110f) + Lock (40f) + shot + brief cooldown
+    const holdDuration = opts.holdDuration ?? 300; // 5.0s: enough time to counter-snipe before retreat
     const squadId = `sniper-battery-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
 

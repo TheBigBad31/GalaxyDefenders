@@ -208,8 +208,8 @@ export const getWaveFreezeThreshold = (level: number): number => {
 };
 
 export const WAVE_CONFIG = {
-  baseInterval: 270, // 4.5 Seconds (60fps) — Raiden arcade tempo
-  minInterval: 90,   // Minimum 1.5 Seconds cap
+  baseInterval: 360, // 6.0 Seconds (60fps) — readable arcade tempo
+  minInterval: 150,  // Minimum 2.5 Seconds cap
   emptyClearInterval: 45, // 0.75 Seconds when screen cleared
   wavesPerLevel: 15, 
   maxAliensBase: 14,  
