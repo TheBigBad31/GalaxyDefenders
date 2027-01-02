@@ -126,3 +126,63 @@ Tous les joueurs combinent : **châssis obsidienne-chrome + panneaux d'armure co
   * Ennemis légers/moyens (`public/assets/enemies/enemy_*.png`) : **`256×256`**.
   * Ennemis lourds/boss/suprêmes : **`512×512`**.
 * **Optimisation moteur à prévoir après intégration :** une fois tous les PNG en vrai RGBA, retirer le filtrage BFS runtime `getTransparentImageCanvas()` de `utils/graphics.ts` (chargement instantané, zéro artéfact de détourage).
+
+---
+
+## 8. Refonte HD — Power-Ups & Tirs Ennemis *(Stage 1A — Livrables pour Stage 2)*
+
+Tous les nouveaux assets ci-dessous respectent strictement la Hiérarchie Niveau 4 (contraste maximal sur fond spatial `#05020F`, cœur incandescent `#FFFFFF`, zéro halo blanc résiduel, zéro allocation runtime requise).
+
+### 8.1. Power-Ups HD (`public/assets/powerups/`) — 7 capsules RGBA natives
+
+Famille visuelle unifiée : **capsule octogonale blindée obsidienne-acier (`#14161F`–`#262B38`)**, 4 loquets d'angle, anneau néon couleur signature et **icône centrale blanche incandescente sur cristal facetté** ultra-lisible à `48–54 px`.
+
+| Clé `PowerUpType` / Sprite | Fichier | Dimensions & Format | Fusion Canvas | Couleur Glow (`getGlowSprite`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `POWERUP_BEAM` | `/assets/powerups/powerup_beam.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#22D3EE` (cyan électrique) |
+| `POWERUP_SPREAD` | `/assets/powerups/powerup_spread.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#FACC15` (jaune solaire) |
+| `POWERUP_MISSILE` | `/assets/powerups/powerup_missile.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#EF4444` (rouge détonation) |
+| `POWERUP_FLAME` | `/assets/powerups/powerup_flame.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#F97316` (orange fusion) |
+| `POWERUP_SIDEWINDER` | `/assets/powerups/powerup_sidewinder.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#C084FC` (violet plasma) |
+| `POWERUP_REPAIR` | `/assets/powerups/powerup_repair.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#22C55E` (vert émeraude) |
+| `POWERUP_SHIELD` | `/assets/powerups/powerup_shield.png` | `256×256` PNG 32-bit RGBA | `source-over` | `#06B6D4` (cyan bouclier) |
+
+**Recommandations d'animation Canvas (`systems/renderer.ts` → `renderPowerUps`) :**
+* **Taille de rendu :** `48–54 px` (`drawSize = Math.round(Math.max(48, p.width * 1.3))`), pré-scalé via `getScaledSprite()` (pas de `getTransparentImageCanvas` nécessaire : alpha natif `0` sur les 4 coins).
+* **Respiration & flottement :** `scale = 1.0 + Math.sin(gameTime * 0.12 + p.timeOffset) * 0.08`, légère oscillation de rotation `Math.sin(gameTime * 0.06 + p.timeOffset) * 0.08` (max ±4.5° pour garder l'icône parfaitement droite et lisible).
+* **Halo d'arrière-plan :** `drawGlow(ctx, p.color, 0, 0, drawSize * 0.85 * glowPulse, 0.55)` en mode `lighter` **avant** le sprite, puis dessin du PNG HD en `source-over`.
+* **Fallback :** conserver `drawCachedSprite(ctx, cache, spriteKey, ...)` tant que `!img.complete || img.naturalWidth === 0`.
+
+---
+
+### 8.2. Tirs Ennemis HD (`public/assets/bullets/`) — 6 sprites clés
+
+| Variant `Bullet` | Fichier | Dimensions & Format | Fusion Canvas | Orientation & Animation Canvas recommandée |
+| :--- | :--- | :--- | :--- | :--- |
+| **`ENEMY_GALAXY`** *(Héros)* | `/assets/bullets/bullet_galaxy.png` | `512×512` PNG RGB fond noir `#000000` | **`lighter`** | **Vraie galaxie spirale cosmique vue de face (`0°`).** Remplace totalement les 3 courbes Bézier. Rotation fluide continue (`rot = b.rotation ?? gameTime * 0.065`) + **expansion progressive du volume ×2 à ×3 en avançant** (s'appuyer sur `b.width` / progression de trajet ; rayon visuel = `drawSize = b.width * 1.35` pour que les bras nébuleux débordent légèrement autour de la hitbox cœur). Doubler d'un `drawGlow(ctx, '#6366f1', cx, cy, drawSize * 0.65, 0.35)` + point chaud central `#ffffff` discret pour une lecture immédiate de la hitbox. |
+| **`ENEMY_BOOMERANG`** | `/assets/bullets/bullet_boomerang.png` | `256×256` PNG RGB fond noir `#000000` | **`lighter`** | Chakram double-croissant solaire ambre/or. Rotation rapide continue (`rot = b.rotation ?? gameTime * 0.28`), `drawSize = Math.max(b.width, b.height) * 1.35`, halo `drawGlow('#f59e0b', ..., 0.45)`. |
+| **`ENEMY_PLASMA_RING`** | `/assets/bullets/bullet_plasma_ring.png` | `256×256` PNG RGB fond noir `#000000` | **`lighter`** | Anneau plasma cramoisi-rose électrique. Respecter l'ellipse `b.width × b.height` (`drawImage` étiré ou légèrement pulsé `1 + Math.sin(gameTime * 0.35) * 0.08`) + légère rotation lente (`gameTime * 0.05`) pour animer les arcs électriques. |
+| **`ENEMY_STASIS`** | `/assets/bullets/bullet_stasis.png` | `256×256` PNG RGB fond noir `#000000` | **`lighter`** | Chrono-orbe cyan/violet gyroscopique. Rotation lente hypnotique (`rot = b.rotation ?? gameTime * 0.09`), pulsation d'échelle `±6 %`, halo `drawGlow('#38bdf8', ..., 0.5)`. |
+| **`ENEMY_POD`** | `/assets/bullets/bullet_pod.png` | `256×256` PNG 32-bit RGBA | **`source-over`** | Pod hexagonal blindé à 6 conduits violet-magenta. Rotation lente (`gameTime * 0.04`). Quand `b.lifeTime <= 20` (pré-détonation) : pulsation d'échelle `1.0 → 1.28`, halo `drawGlow('#e879f9', ..., 0.85)` + anneau d'alerte `#ffffff` clignotant. |
+| **`ENEMY_HOMING`** | `/assets/bullets/bullet_homing.png` | `256×256` PNG 32-bit RGBA | **`source-over`** | Missile tête chercheuse orienté **nez vers le HAUT (`0°`)**. Aligner sur le vecteur vitesse : `ctx.rotate(Math.atan2(b.velocity, b.vx) + Math.PI / 2)`. Ajouter un petit cône de tuyère `#ec4899` + cœur `#ffffff` à l'arrière (`+drawSize * 0.42`) en mode `lighter`. |
+
+---
+
+### 8.3. Directives Canvas Procédurales — Autres Tirs Ennemis *(cohérence Niveau 4)*
+
+Pour les projectiles ennemis rapides ou nombreux rendus en Canvas pur (aucune texture externe requise, coût CPU minimal à 60 FPS), appliquer systématiquement la recette **Halo `lighter` + Corps saturé + Cœur incandescent `#FFFFFF` + Traînée directionnelle** :
+
+| Variant `Bullet` | Palette (Externe → Interne → Cœur) | Forme & Silhouette distincte | Animation & Effet Canvas recommandé |
+| :--- | :--- | :--- | :--- |
+| **`ENEMY_NORMAL`** | `#22C55E` → `#4ADE80` → `#FFFFFF` | Orbe plasma acide à double couronne | Remplacer le sprite ASCII par une sphère néon nette : `drawGlow('#4ade80', r*2.1, 0.55)`, anneau fin `#bbf7d0` (`lineWidth: 1.4`), cœur `#ffffff` (`r * 0.48`) + courte traînée comète le long de `(-vx, -velocity)`. |
+| **`ENEMY_FAST`** | `#C026D3` → `#E879F9` → `#FFFFFF` | Losange / dard plasma allongé orienté vitesse | Aligner sur `atan2(velocity, vx)`. Losange effilé (`2.4×` longueur) + sillage néon magenta transparent en `lighter` + cœur losange `#ffffff`. |
+| **`ENEMY_HEAVY`** | `#D97706` → `#FBBF24` → `#FFFFFF` | Obus énergétique octogonal cerclé d'énergie | Corps sombre `#451a03` cerclé d'un anneau épais `#fbbf24` + 2 arcs rotatifs `#fef08a` (`gameTime * 0.14`) + gros noyau `#ffffff` pulsant (`±10 %`). |
+| **`ENEMY_WAVE`** | `#0D9488` → `#2DD4BF` → `#FFFFFF` | Goutte sinusoïdale cyan-turquoise | Conserver l'ellipse `#14b8a6`/`#99f6e4`, ajouter un sillage fantôme (2 échos décalés en `globalAlpha` décroissant `0.35` / `0.15` en `lighter`) pour souligner l'ondulation. |
+| **`ENEMY_DESTRUCTIBLE`** | `#EA580C` → `#FB923C` → `#FFFFFF` | Mine à pointes plasma destructible | Cœur blindé sombre `#1e1b4b` + 6 pointes triangulaires `#f97316` en rotation lente (`gameTime * 0.08`) + noyau pulsant `#ffffff` (indique visuellement qu'on peut la détruire au tir). |
+| **`BOSS`** | `#991B1B` → `#EF4444` → `#FFFFFF` | Orbe dreadnought cramoisi haute menace | Double halo `drawGlow('#ef4444', r*2.6, 0.72)`, couronne énergétique rotative en tirets `#fda4af` (`setLineDash([4, 4])`), anneau interne `#ef4444` et cœur `#ffffff` large (`r * 0.55`). |
+| **`ENEMY_SNIPER`** | `#E11D48` → `#F43F5E` → `#FFFFFF` | Aiguille railgun hyper-véloce | Conserver le tracé vectoriel actuel (déjà conforme Niveau 4) en renforçant le flash de pointe avant (`arc` blanc `r = 3.2` en `lighter`). |
+
+### 8.4. Contraintes Performance 60 FPS (Stage 2)
+* Précharger les 13 PNG une seule fois au démarrage dans `utils/graphics.ts` (`HD_POWERUPS`, `HD_BULLETS`).
+* **Zéro `shadowBlur`**, **zéro `createRadialGradient` par frame**, **zéro `getImageData` runtime** sur ces 13 assets (les 9 PNG RGBA ont déjà un canal alpha natif propre ; les 4 PNG additifs ont un fond `#000000` pur garanti sur les bords et s'affichent directement en `globalCompositeOperation = 'lighter'`).
+
