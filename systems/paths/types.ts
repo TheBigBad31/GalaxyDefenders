@@ -15,7 +15,22 @@ export interface CubicBezierSegment {
     easing?: PathEasing;
 }
 
-export type PathPhase = 'DELAY' | 'ENTER' | 'ACTION' | 'EXIT' | 'DONE';
+export type PathPhase = 'DELAY' | 'ENTER' | 'ACTION' | 'ENGAGE' | 'EXIT' | 'DONE';
+
+export type EngageMode = 'ANCHOR_SWAY' | 'SNIPER_HOLD' | 'ORBIT' | 'PATROL_FIGURE8';
+
+export interface PathEngageState {
+    mode: EngageMode;
+    homeX: number;
+    homeY: number;
+    ampX: number;
+    ampY: number;
+    freqX: number;
+    freqY: number;
+    phase: number;
+    direction: 1 | -1;
+    frame: number;
+}
 
 export type SquadronPatternId =
     // A. Trains & Courbes
@@ -131,4 +146,6 @@ export interface PathState {
     isAnchor?: boolean;
     /** Speed multiplier applied to frame progression (default 1). */
     speedScale?: number;
+    /** Persistent in-arena combat state after ENTER / ACTION completes. */
+    engage?: PathEngageState;
 }

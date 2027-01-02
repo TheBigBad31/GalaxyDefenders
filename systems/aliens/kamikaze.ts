@@ -1,7 +1,8 @@
 import { AlienEntity } from './entity';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
-import { stepAlienPath } from '../paths/runner';
+import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../constants';
+import { COMBAT_ARENA_BOUNDS, stepAlienPath } from '../paths/runner';
 
 export const KAMIKAZE_TELEGRAPH_FRAMES = 25;
 export const KAMIKAZE_DASH_SPEED = 6.2;
@@ -70,6 +71,22 @@ export class KamikazeAlien extends AlienEntity {
                 alien.headingAngle = Math.atan2(vy, vx);
                 alien.pos.x += vx;
                 alien.pos.y += vy;
+
+                // Persistent re-entry from top if dash misses and exits screen
+                if (
+                    alien.pos.y > CANVAS_HEIGHT + 24 ||
+                    alien.pos.x < -alien.width - 24 ||
+                    alien.pos.x > CANVAS_WIDTH + 24 ||
+                    alien.pos.y < -alien.height - 40
+                ) {
+                    alien.pos.y = -alien.height;
+                    alien.pos.x = Math.max(
+                        COMBAT_ARENA_BOUNDS.minX,
+                        Math.min(COMBAT_ARENA_BOUNDS.maxX - alien.width, alien.pos.x)
+                    );
+                    alien.phase = 'TRACKING';
+                    alien.lockedVector = undefined;
+                }
             }
         }
     }

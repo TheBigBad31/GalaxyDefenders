@@ -1,6 +1,6 @@
 import { AlienEntity } from './entity';
 import { nextEntityId } from '../../utils/id';
-import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
+import { COMBAT_ARENA_BOUNDS, isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 import { AlienUpdateContext } from './types';
 import { Alien } from '../../types';
 import {
@@ -28,7 +28,10 @@ export class GunnerAlien extends AlienEntity {
             stepAlienPath(this, ctx);
             if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
         } else {
-            // Movement: Tracking descent without infinite bounce
+            // Movement: Tracking combat patrol staying inside visible arena until destroyed
+            const minX = COMBAT_ARENA_BOUNDS.minX;
+            const maxX = Math.max(minX, COMBAT_ARENA_BOUNDS.maxX - alien.width);
+            const maxY = Math.max(COMBAT_ARENA_BOUNDS.minY, COMBAT_ARENA_BOUNDS.maxY - alien.height);
             const targetX = player.pos.x + player.width / 2 - alien.width / 2;
             const dx = targetX - alien.pos.x;
             const maxTrackSpeed = 1.2;
@@ -36,9 +39,11 @@ export class GunnerAlien extends AlienEntity {
             if (trackVx > maxTrackSpeed) trackVx = maxTrackSpeed;
             if (trackVx < -maxTrackSpeed) trackVx = -maxTrackSpeed;
             alien.vx = trackVx;
-            alien.pos.x += trackVx;
-            alien.pos.y += Math.max(0.5, Math.abs(alien.vy));
-            alien.headingAngle = Math.atan2(alien.vy, trackVx);
+            alien.pos.x = Math.max(minX, Math.min(maxX, alien.pos.x + trackVx));
+            if (alien.pos.y < maxY * 0.65) {
+                alien.pos.y += Math.max(0.5, Math.abs(alien.vy));
+            }
+            alien.headingAngle = Math.PI * 0.5;
         }
 
         if (!isAlienOnScreenForFire(alien)) return;

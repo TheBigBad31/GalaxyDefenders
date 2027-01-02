@@ -18,7 +18,7 @@ import {
     COLORS, 
     PALETTES
 } from '../constants';
-import { HD_SHIPS, HD_ENEMIES, getTransparentImageCanvas, getScaledSprite, getFlashSprite, colorToRgba, getGlowSprite } from '../utils/graphics';
+import { HD_SHIPS, HD_ENEMIES, HD_POWERUPS, HD_BULLETS, getTransparentImageCanvas, getScaledSprite, getFlashSprite, colorToRgba, getGlowSprite } from '../utils/graphics';
 import { getPlayerShieldRadius } from './collisions/utils';
 
 const SHIP_THRUSTER_COLORS: Record<ShipId, string> = {
@@ -689,42 +689,127 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.fillStyle = '#ffffff';
             ctx.beginPath(); ctx.arc(-2, -2, 3, 0, Math.PI * 2); ctx.fill();
             break;
-        case 'ENEMY_NORMAL':
-            drawGlow(ctx, '#4ade80', cx, cy, b.width * 1.45, 0.65);
-            drawCachedSprite(ctx, cache, 'BULLET_NORMAL', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, b.width * 0.28), 0, Math.PI * 2); ctx.fill();
-            break;
-        case 'ENEMY_FAST':
-            drawGlow(ctx, '#e879f9', cx, cy, b.width * 1.5, 0.72);
-            drawCachedSprite(ctx, cache, 'BULLET_FAST', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.8, b.width * 0.28), 0, Math.PI * 2); ctx.fill();
-            break;
-        case 'ENEMY_HEAVY':
-            drawGlow(ctx, '#fbbf24', cx, cy, b.width * 1.5, 0.75);
-            drawCachedSprite(ctx, cache, 'BULLET_HEAVY', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.2, b.width * 0.30), 0, Math.PI * 2); ctx.fill();
-            break;
-        case 'BOSS': {
-            const r = b.width / 2;
-            drawGlow(ctx, '#ef4444', cx, cy, b.width * 1.45, 0.8);
-            ctx.fillStyle = '#991b1b';
+        case 'ENEMY_NORMAL': {
+            const r = Math.max(4, b.width * 0.48);
+            const speed = Math.hypot(b.vx, b.velocity) || 1;
+            const nx = b.vx / speed;
+            const ny = b.velocity / speed;
+            const trailLen = r * 2.4;
+            drawGlow(ctx, '#4ade80', cx, cy, r * 2.1, 0.55);
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            // Short directional comet tail
+            ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+            ctx.lineWidth = Math.max(2, r * 0.7);
+            ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#fda4af';
-            ctx.lineWidth = 1.5;
+            ctx.moveTo(cx - nx * trailLen, cy - ny * trailLen);
+            ctx.lineTo(cx, cy);
             ctx.stroke();
-            ctx.fillStyle = '#ef4444';
+            // Outer acid plasma ring & core
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#bbf7d0';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, r * 0.48), 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_FAST': {
+            const r = Math.max(4, b.width * 0.5);
+            const angle = Math.atan2(b.velocity, b.vx);
+            const len = r * 2.4;
+            drawGlow(ctx, '#e879f9', cx, cy, r * 2.4, 0.68);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.globalCompositeOperation = 'lighter';
+            // Magenta wake
+            ctx.fillStyle = 'rgba(192, 38, 211, 0.45)';
             ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(2, r - 2), 0, Math.PI * 2);
+            ctx.moveTo(len * 0.55, 0);
+            ctx.lineTo(-len * 0.9, -r * 0.65);
+            ctx.lineTo(-len * 0.4, 0);
+            ctx.lineTo(-len * 0.9, r * 0.65);
+            ctx.closePath();
             ctx.fill();
+            // Sharp plasma dart diamond
+            ctx.fillStyle = '#e879f9';
+            ctx.beginPath();
+            ctx.moveTo(len * 0.75, 0);
+            ctx.lineTo(0, -r * 0.62);
+            ctx.lineTo(-len * 0.55, 0);
+            ctx.lineTo(0, r * 0.62);
+            ctx.closePath();
+            ctx.fill();
+            // White-hot core diamond
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(2.2, r * 0.52), 0, Math.PI * 2);
+            ctx.moveTo(len * 0.45, 0);
+            ctx.lineTo(0, -r * 0.28);
+            ctx.lineTo(-len * 0.28, 0);
+            ctx.lineTo(0, r * 0.28);
+            ctx.closePath();
             ctx.fill();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_HEAVY': {
+            const r = Math.max(6, b.width * 0.5);
+            const pulse = 1 + Math.sin(gameTime * 0.28) * 0.1;
+            drawGlow(ctx, '#fbbf24', cx, cy, r * 2.5, 0.72);
+            ctx.save();
+            ctx.translate(cx, cy);
+            // Dark armored octagonal shell
+            ctx.fillStyle = '#451a03';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const a = (i * Math.PI) / 4 + Math.PI / 8;
+                const px = Math.cos(a) * r;
+                const py = Math.sin(a) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            // Two rotating energy arcs
+            ctx.rotate(gameTime * 0.14);
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.18, -0.7, 0.7); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.18, Math.PI - 0.7, Math.PI + 0.7); ctx.stroke();
+            // Pulsing incandescent core
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2.6, r * 0.44 * pulse), 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            break;
+        }
+        case 'BOSS': {
+            const r = Math.max(6, b.width / 2);
+            drawGlow(ctx, '#ef4444', cx, cy, r * 2.6, 0.72);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#991b1b';
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            // Rotating dashed energy crown
+            ctx.save();
+            ctx.rotate(gameTime * 0.08);
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2, r - 2), 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2.4, r * 0.55), 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
             break;
         }
         case 'ENEMY_SNIPER': {
@@ -755,182 +840,245 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.moveTo(-len * 0.55, 0);
             ctx.lineTo(len * 0.5, 0);
             ctx.stroke();
+            // Reinforced tip flash
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(len * 0.5, 0, 3.2, 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
             break;
         }
-        case 'ENEMY_DESTRUCTIBLE':
-            drawGlow(ctx, '#f97316', cx, cy, b.width * 1.4, 0.68);
-            drawCachedSprite(ctx, cache, 'BULLET_DESTRUCTIBLE', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
-            break;
-        case 'ENEMY_GALAXY': {
-            const r = Math.max(6, b.width * 0.5);
-            const rot = b.rotation ?? gameTime * 0.11;
-            drawGlow(ctx, '#6366f1', cx, cy, r * 2.5, 0.55);
-            drawGlow(ctx, '#38bdf8', cx, cy, r * 1.5, 0.72);
-
+        case 'ENEMY_DESTRUCTIBLE': {
+            const r = Math.max(6, b.width * 0.48);
+            const pulse = 1 + Math.sin(gameTime * 0.3) * 0.14;
+            drawGlow(ctx, '#f97316', cx, cy, r * 2.4, 0.65);
             ctx.save();
             ctx.translate(cx, cy);
-            ctx.rotate(rot);
-
-            // Soft galactic nebula disc
-            ctx.globalAlpha = 0.32;
-            ctx.fillStyle = '#4f46e5';
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 3 luminous spiral arms with starlight knots
-            ctx.globalCompositeOperation = 'lighter';
-            for (let arm = 0; arm < 3; arm++) {
-                const armAngle = (arm * Math.PI * 2) / 3;
+            ctx.rotate(gameTime * 0.08);
+            // 6 triangular plasma spikes
+            ctx.fillStyle = '#f97316';
+            for (let i = 0; i < 6; i++) {
                 ctx.save();
-                ctx.rotate(armAngle);
-
-                ctx.strokeStyle = arm === 0 ? '#38bdf8' : arm === 1 ? '#a78bfa' : '#e879f9';
-                ctx.lineWidth = Math.max(1.6, r * 0.18);
-                ctx.lineCap = 'round';
-                ctx.globalAlpha = 0.9;
+                ctx.rotate((i * Math.PI) / 3);
                 ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.bezierCurveTo(
-                    r * 0.38, -r * 0.12,
-                    r * 0.78, r * 0.25,
-                    r * 0.95, r * 0.62
-                );
-                ctx.stroke();
-
-                // Secondary inner star dust accent
-                ctx.fillStyle = '#f0f9ff';
-                ctx.globalAlpha = 0.85;
-                ctx.beginPath();
-                ctx.arc(r * 0.52, r * 0.10, Math.max(1.1, r * 0.09), 0, Math.PI * 2);
-                ctx.arc(r * 0.82, r * 0.44, Math.max(0.9, r * 0.07), 0, Math.PI * 2);
+                ctx.moveTo(0, -r * 1.38);
+                ctx.lineTo(-r * 0.32, -r * 0.62);
+                ctx.lineTo(r * 0.32, -r * 0.62);
+                ctx.closePath();
                 ctx.fill();
-
                 ctx.restore();
             }
-
-            // Bright readable galactic core
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = '#bae6fd';
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.max(2.6, r * 0.34), 0, Math.PI * 2);
-            ctx.fill();
+            // Armored dark core
+            ctx.fillStyle = '#1e1b4b';
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Pulsing white core indicating destructible target
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.max(1.8, r * 0.20), 0, Math.PI * 2);
-            ctx.fill();
-
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2.2, r * 0.38 * pulse), 0, Math.PI * 2); ctx.fill();
             ctx.restore();
+            break;
+        }
+        case 'ENEMY_GALAXY': {
+            const drawSize = Math.max(16, b.width * 1.35);
+            const rot = b.rotation ?? gameTime * 0.065;
+            const galaxyImg = HD_BULLETS.ENEMY_GALAXY;
+            drawGlow(ctx, '#6366f1', cx, cy, drawSize * 0.65, 0.35);
+            if (isImageReady(galaxyImg)) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.globalCompositeOperation = 'lighter';
+                const half = drawSize / 2;
+                ctx.drawImage(galaxyImg, -half, -half, drawSize, drawSize);
+                ctx.restore();
+                // Discreet incandescent core for immediate hitbox clarity
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.max(2, b.width * 0.14), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            } else {
+                const r = Math.max(6, b.width * 0.5);
+                drawGlow(ctx, '#38bdf8', cx, cy, r * 1.5, 0.72);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.globalAlpha = 0.32;
+                ctx.fillStyle = '#4f46e5';
+                ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.arc(0, 0, Math.max(1.8, r * 0.22), 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
             break;
         }
         case 'ENEMY_WAVE': {
             const rx = Math.max(4, b.width * 0.5);
             const ry = Math.max(5, b.height * 0.5);
             const pulse = 0.85 + Math.sin(gameTime * 0.35 + (b.wavePhase ?? 0)) * 0.15;
-            drawGlow(ctx, '#2dd4bf', cx, cy, Math.max(rx, ry) * 2.4 * pulse, 0.7);
+            drawGlow(ctx, '#2dd4bf', cx, cy, Math.max(rx, ry) * 2.4 * pulse, 0.65);
             ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            // 2 ghost echoes emphasizing sinusoidal undulation
+            for (let g = 2; g >= 1; g--) {
+                ctx.globalAlpha = g === 1 ? 0.35 : 0.15;
+                ctx.fillStyle = '#2dd4bf';
+                ctx.beginPath();
+                ctx.ellipse(cx - b.vx * g * 1.6, cy - b.velocity * g * 1.6, rx * (1 - g * 0.12), ry * (1 - g * 0.12), 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
             ctx.translate(cx, cy);
             ctx.fillStyle = '#14b8a6';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = '#99f6e4';
             ctx.lineWidth = 1.6;
             ctx.stroke();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.max(2, rx * 0.42), 0, Math.PI * 2);
-            ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, Math.max(2, rx * 0.42), 0, Math.PI * 2); ctx.fill();
             ctx.restore();
             break;
         }
         case 'ENEMY_BOOMERANG': {
-            const r = Math.max(6, Math.max(b.width, b.height) * 0.52);
-            const rot = b.rotation ?? gameTime * 0.24;
-            drawGlow(ctx, '#f59e0b', cx, cy, r * 2.1, 0.68);
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(rot);
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = Math.max(2.6, r * 0.32);
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.68, Math.PI * 0.68);
-            ctx.stroke();
-            ctx.strokeStyle = '#fef9c3';
-            ctx.lineWidth = Math.max(1.3, r * 0.14);
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.55, Math.PI * 0.55);
-            ctx.stroke();
-            ctx.restore();
+            const drawSize = Math.max(14, Math.max(b.width, b.height) * 1.35);
+            const rot = b.rotation ?? gameTime * 0.28;
+            const img = HD_BULLETS.ENEMY_BOOMERANG;
+            drawGlow(ctx, '#f59e0b', cx, cy, drawSize * 0.85, 0.45);
+            if (isImageReady(img)) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.globalCompositeOperation = 'lighter';
+                const half = drawSize / 2;
+                ctx.drawImage(img, -half, -half, drawSize, drawSize);
+                ctx.restore();
+            } else {
+                const r = Math.max(6, Math.max(b.width, b.height) * 0.52);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = Math.max(2.6, r * 0.32);
+                ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.arc(0, 0, r * 0.72, -Math.PI * 0.68, Math.PI * 0.68); ctx.stroke();
+                ctx.restore();
+            }
             break;
         }
         case 'ENEMY_PLASMA_RING': {
-            const rx = Math.max(7, b.width * 0.5);
-            const ry = Math.max(4, b.height * 0.5);
-            const pulse = 0.85 + Math.sin(gameTime * 0.35) * 0.15;
-            drawGlow(ctx, '#fb7185', cx, cy, rx * 1.9, 0.62 * pulse);
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.strokeStyle = '#f43f5e';
-            ctx.lineWidth = 3.2;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = '#fecdd3';
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
+            const img = HD_BULLETS.ENEMY_PLASMA_RING;
+            const pulse = 1 + Math.sin(gameTime * 0.35) * 0.08;
+            if (isImageReady(img)) {
+                const w = Math.max(14, b.width * 1.25 * pulse);
+                const h = Math.max(8, b.height * 1.25 * pulse);
+                drawGlow(ctx, '#fb7185', cx, cy, Math.max(w, h) * 0.75, 0.42);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(Math.sin(gameTime * 0.05) * 0.12);
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                ctx.restore();
+            } else {
+                const rx = Math.max(7, b.width * 0.5);
+                const ry = Math.max(4, b.height * 0.5);
+                drawGlow(ctx, '#fb7185', cx, cy, rx * 1.9, 0.62 * pulse);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.strokeStyle = '#f43f5e';
+                ctx.lineWidth = 3.2;
+                ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+            }
             break;
         }
         case 'ENEMY_STASIS': {
-            const r = Math.max(7, b.width * 0.5);
-            const rot = b.rotation ?? gameTime * 0.14;
-            drawGlow(ctx, '#38bdf8', cx, cy, r * 2.4, 0.75);
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(rot);
-            ctx.strokeStyle = '#c084fc';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, r * 1.15, r * 0.55, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.strokeStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.fillStyle = '#e0f2fe';
-            ctx.beginPath();
-            ctx.arc(0, 0, Math.max(3, r * 0.48), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
+            const img = HD_BULLETS.ENEMY_STASIS;
+            const pulse = 1 + Math.sin(gameTime * 0.2) * 0.06;
+            const drawSize = Math.max(14, b.width * 1.35 * pulse);
+            const rot = b.rotation ?? gameTime * 0.09;
+            drawGlow(ctx, '#38bdf8', cx, cy, drawSize * 0.9, 0.5);
+            if (isImageReady(img)) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.globalCompositeOperation = 'lighter';
+                const half = drawSize / 2;
+                ctx.drawImage(img, -half, -half, drawSize, drawSize);
+                ctx.restore();
+            } else {
+                const r = Math.max(7, b.width * 0.5);
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath(); ctx.arc(0, 0, Math.max(3, r * 0.48), 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
             break;
         }
         case 'ENEMY_POD': {
             const podWarning = b.lifeTime !== undefined && b.lifeTime <= 20;
-            const podPulse = podWarning ? 1.45 + Math.sin(gameTime * 0.9) * 0.35 : 1.1;
-            drawGlow(ctx, '#a855f7', cx, cy, b.width * podPulse, podWarning ? 0.85 : 0.5);
-            drawCachedSprite(ctx, cache, 'BULLET_POD', b.pos.x, b.pos.y, b.width, b.height);
-            if (podWarning) {
-                ctx.strokeStyle = '#e879f9';
+            const warnScale = podWarning ? 1 + (1 - Math.max(0, b.lifeTime!) / 20) * 0.28 : 1;
+            const drawSize = Math.max(14, b.width * 1.25 * warnScale);
+            drawGlow(ctx, podWarning ? '#e879f9' : '#a855f7', cx, cy, drawSize * (podWarning ? 1.15 : 0.8), podWarning ? 0.85 : 0.5);
+            const img = HD_BULLETS.ENEMY_POD;
+            if (isImageReady(img)) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(gameTime * 0.04);
+                const scaled = getScaledSprite('BULLET_POD_HD', img, drawSize, drawSize);
+                ctx.drawImage(scaled, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+                ctx.restore();
+            } else {
+                drawCachedSprite(ctx, cache, 'BULLET_POD', b.pos.x, b.pos.y, b.width, b.height);
+            }
+            if (podWarning && Math.floor(gameTime / 3) % 2 === 0) {
+                ctx.strokeStyle = '#ffffff';
                 ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(cx, cy, b.width * 0.8, 0, Math.PI * 2);
-                ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx, cy, drawSize * 0.65, 0, Math.PI * 2); ctx.stroke();
             }
             break;
         }
-        case 'ENEMY_HOMING':
-            drawGlow(ctx, '#ec4899', cx, cy, b.width * (1.2 + Math.sin(gameTime * 0.2) * 0.2), 0.65);
-            drawCachedSprite(ctx, cache, 'BULLET_HOMING', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.8;
-            ctx.beginPath(); ctx.arc(cx, cy, b.width/4, 0, Math.PI * 2); ctx.fill();
+        case 'ENEMY_HOMING': {
+            const img = HD_BULLETS.ENEMY_HOMING;
+            const angle = Math.atan2(b.velocity, b.vx) + Math.PI / 2;
+            const drawSize = Math.max(14, Math.max(b.width, b.height) * 1.3);
+            drawGlow(ctx, '#ec4899', cx, cy, drawSize * 0.85, 0.55);
+            if (isImageReady(img)) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle);
+                // Rear thruster flare in additive mode
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = '#ec4899';
+                ctx.beginPath();
+                ctx.moveTo(-drawSize * 0.14, drawSize * 0.36);
+                ctx.lineTo(drawSize * 0.14, drawSize * 0.36);
+                ctx.lineTo(0, drawSize * 0.64);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, drawSize * 0.42, drawSize * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+                const scaled = getScaledSprite('BULLET_HOMING_HD', img, drawSize, drawSize);
+                ctx.drawImage(scaled, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+                ctx.restore();
+            } else {
+                drawCachedSprite(ctx, cache, 'BULLET_HOMING', b.pos.x, b.pos.y, b.width, b.height);
+                ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.8;
+                ctx.beginPath(); ctx.arc(cx, cy, b.width / 4, 0, Math.PI * 2); ctx.fill();
+            }
             break;
+        }
         default:
             drawGlow(ctx, b.color, cx, cy, Math.max(b.width, b.height), 0.45);
             ctx.fillStyle = b.color;
@@ -1610,11 +1758,11 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         const p = powerUps[i];
         if (p.lifeTime < 180 && Math.floor(p.lifeTime / 8) % 2 === 0) continue;
         ctx.save();
-        ctx.translate(p.pos.x + p.width/2, p.pos.y + p.height/2);
-        const scale = 1.05 + Math.sin(gameTime * 0.12 + p.timeOffset) * 0.1;
+        ctx.translate(p.pos.x + p.width / 2, p.pos.y + p.height / 2);
+        const scale = 1.0 + Math.sin(gameTime * 0.12 + p.timeOffset) * 0.08;
+        const wobble = Math.sin(gameTime * 0.06 + p.timeOffset) * 0.08;
         ctx.scale(scale, scale);
-        
-        drawGlow(ctx, p.color, 0, 0, 26, 0.65);
+        ctx.rotate(wobble);
 
         let spriteKey = 'POWERUP_BEAM';
         if (p.type === PowerUpType.SPREAD_GUN) spriteKey = 'POWERUP_SPREAD';
@@ -1624,11 +1772,18 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         else if (p.type === PowerUpType.SIDEWINDER) spriteKey = 'POWERUP_SIDEWINDER';
         else if (p.type === PowerUpType.REPAIR_KIT) spriteKey = 'POWERUP_REPAIR';
 
-        const drawSize = Math.round(Math.max(46, p.width * 1.25));
+        const drawSize = Math.round(Math.max(48, p.width * 1.3));
         const halfDraw = drawSize / 2;
         const glowPulse = 1 + Math.sin(gameTime * 0.16) * 0.12;
-        drawGlow(ctx, p.color || '#38bdf8', 0, 0, drawSize * 0.85 * glowPulse, 0.45);
-        drawCachedSprite(ctx, cache, spriteKey, -halfDraw, -halfDraw, drawSize, drawSize);
+        drawGlow(ctx, p.color || '#38bdf8', 0, 0, drawSize * 0.85 * glowPulse, 0.55);
+
+        const hdImg = HD_POWERUPS[spriteKey];
+        if (isImageReady(hdImg)) {
+            const scaled = getScaledSprite(spriteKey, hdImg, drawSize, drawSize);
+            ctx.drawImage(scaled, -halfDraw, -halfDraw, drawSize, drawSize);
+        } else {
+            drawCachedSprite(ctx, cache, spriteKey, -halfDraw, -halfDraw, drawSize, drawSize);
+        }
         ctx.restore();
     }
 };

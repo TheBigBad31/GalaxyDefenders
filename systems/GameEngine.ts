@@ -34,6 +34,7 @@ import { triggerRumble } from './haptics';
 import { handleCollisions } from './collisions';
 import { SpatialGrid } from './collisions/SpatialGrid';
 import { ComboState, createComboState, incrementCombo, tickCombo, penalizeComboOnDamage } from './combo';
+import { COMBAT_ARENA_BOUNDS } from './paths/runner';
 import { applyModularDamage, getBossModuleStats, isSupremeBoss } from './aliens/bossModules';
 import { checkBossPhaseTransition } from './aliens/bossPhase';
 
@@ -789,14 +790,30 @@ export class GameEngine {
         if (!this.bossActive) {
             if (this.wave < WAVE_CONFIG.wavesPerLevel) {
                 const freezeThreshold = getWaveFreezeThreshold(this.level);
+                let activeWaveAliens = 0;
+                for (let i = 0; i < this.aliens.length; i++) {
+                    const a = this.aliens[i];
+                    if (a.active && a.type !== AlienType.UFO) {
+                        activeWaveAliens++;
+                    }
+                }
 
-                // Accelerate timer to 90f (1.5s) as soon as screen is cleared
-                if (this.wave > 0 && this.aliens.length === 0 && this.waveTimer > WAVE_CONFIG.emptyClearInterval) {
+                // Accelerate timer to emptyClearInterval (45f = 0.75s) as soon as all wave enemies are destroyed
+                if (this.wave > 0 && activeWaveAliens === 0 && this.waveTimer > WAVE_CONFIG.emptyClearInterval) {
                     this.waveTimer = WAVE_CONFIG.emptyClearInterval;
                 }
 
-                // Freeze timer when too many enemies are active (14 + 2*L)
-                if (this.aliens.length < freezeThreshold) {
+                // Persistent enemies never leave on their own: gate next wave strictly to avoid screen saturation.
+                // - Wave 1 (this.wave === 0) spawns on initial timer.
+                // - Boss wave (next wave === wavesPerLevel) waits for complete arena clear.
+                // - Regular waves only tick down when arena is cleared or nearly cleared (<= 2 stragglers) and below freezeThreshold.
+                const isNextWaveBoss = this.wave + 1 >= WAVE_CONFIG.wavesPerLevel;
+                const canAdvanceTimer =
+                    this.wave === 0 ||
+                    activeWaveAliens === 0 ||
+                    (!isNextWaveBoss && activeWaveAliens <= 2 && this.aliens.length < freezeThreshold);
+
+                if (canAdvanceTimer) {
                     this.waveTimer--;
                 }
 
@@ -1192,20 +1209,23 @@ export class GameEngine {
                 }
             }
             const isBoss = isSupremeBoss(alien.type) || this.isActiveStageBoss(alien);
-            if (!isBoss) {
-                if (alien.pathState) {
-                    if (alien.pathState.phase === 'DONE') {
-                        alien.active = false;
-                    }
-                } else {
+            if (!isBoss && alien.active && alien.hp > 0) {
+                if (!alien.pathState) {
+                    // Persistent safety net: never cull live enemies off-screen; wrap them back into the arena from top
                     const isOffScreen =
-                        alien.pos.y > CANVAS_HEIGHT + 200 ||
+                        alien.pos.y > CANVAS_HEIGHT + 80 ||
                         (alien.pos.y < -300 && alien.vy < 0) ||
                         alien.pos.y < -2000 ||
-                        alien.pos.x < -300 ||
-                        alien.pos.x > CANVAS_WIDTH + 300;
+                        alien.pos.x < -alien.width - 80 ||
+                        alien.pos.x > CANVAS_WIDTH + 80;
                     const isLooper = alien.returnTimer !== undefined && alien.returnTimer > 0;
-                    if (isOffScreen && !isLooper) alien.active = false;
+                    if (isOffScreen && !isLooper) {
+                        alien.pos.y = -alien.height;
+                        alien.pos.x = Math.max(
+                            COMBAT_ARENA_BOUNDS.minX,
+                            Math.min(COMBAT_ARENA_BOUNDS.maxX - alien.width, alien.pos.x)
+                        );
+                    }
                 }
             }
         }

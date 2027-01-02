@@ -9,7 +9,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
-import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
+import { COMBAT_ARENA_BOUNDS, isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 const TELEGRAPH_FRAMES = 18;
 const LEAD_FRAMES = 21; // 0.35s at 60fps
@@ -32,19 +32,23 @@ export class InterceptorAlien extends AlienEntity {
             stepAlienPath(this, ctx);
             if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
         } else {
-            // Agile swooping / weaving descent without infinite vertical bounce
+            // Agile swooping / weaving patrol staying inside visible combat band until destroyed
+            const minX = COMBAT_ARENA_BOUNDS.minX;
+            const maxX = Math.max(minX, COMBAT_ARENA_BOUNDS.maxX - this.width);
+            const minY = COMBAT_ARENA_BOUNDS.minY;
+            const maxY = Math.max(minY, COMBAT_ARENA_BOUNDS.maxY - this.height);
             const prevX = this.pos.x;
             const prevY = this.pos.y;
             const t = (gameTime + this.timeOffset) * 0.028;
-            this.pos.x = Math.max(10, Math.min(CANVAS_WIDTH - this.width - 10, this.startX + Math.sin(t) * 65));
-            this.pos.y += Math.max(0.8, Math.abs(this.vy));
+            this.pos.x = Math.max(minX, Math.min(maxX, this.startX + Math.sin(t) * 85));
+            if (this.pos.y < maxY * 0.72) {
+                this.pos.y += Math.max(0.8, Math.abs(this.vy));
+            } else {
+                this.pos.y = Math.max(minY, Math.min(maxY, this.pos.y + Math.sin(t * 1.4) * 1.2));
+            }
             this.vx = this.pos.x - prevX;
             const dy = this.pos.y - prevY;
             if (this.vx * this.vx + dy * dy > 0.0004) this.headingAngle = Math.atan2(dy, this.vx);
-            if (this.pos.y > CANVAS_HEIGHT + 160) {
-                this.active = false;
-                return;
-            }
         }
 
         // Estimate player horizontal velocity for predictive lead
