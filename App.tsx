@@ -3,7 +3,7 @@ import GameCanvas, { GameCanvasRef } from './components/GameCanvas';
 import { GameHelp } from './components/GameHelp';
 import { GameState, PlayerStats, PowerUpType, ShipConfig, BossStatus } from './types';
 import { Zap } from 'lucide-react';
-import { initAudio, setVolume } from './services/audioService';
+import { initAudio, setVolume, syncBgmWithGameState, disposeBgm } from './services/audioService';
 import { SHIPS } from './constants/ships';
 import { BossBar } from './components/ui/BossBar';
 import { MainMenu } from './components/screens/MainMenu';
@@ -191,6 +191,16 @@ const App: React.FC = () => {
       setGameState(GameState.MENU);
       setTimeout(() => setGameState(GameState.PLAYING), 0);
   };
+
+  useEffect(() => {
+    syncBgmWithGameState(gameState, level, bossStatus.active);
+  }, [gameState, level, bossStatus.active]);
+
+  useEffect(() => {
+    return () => {
+      disposeBgm();
+    };
+  }, []);
 
   useEffect(() => {
     setGamepadEvent(null);
