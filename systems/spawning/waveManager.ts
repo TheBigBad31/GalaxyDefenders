@@ -1,4 +1,4 @@
-import { Alien, AlienType, MovementType } from '../../types';
+import { Alien, AlienType, BossRushStage, MovementType } from '../../types';
 import { CANVAS_WIDTH } from '../../constants';
 import { createAlien } from '../formations/utils';
 import { spawnUfo } from './factories';
@@ -38,6 +38,101 @@ export const getBossTypeForLevel = (level: number): AlienType => {
     if (cycleIndex === 0) return AlienType.SUPREME_MOTHERSHIP;
     if (cycleIndex === 1) return AlienType.SUPREME_ARTILLERY;
     return AlienType.BOSS;
+};
+
+/**
+ * Ordered Boss Rush gauntlet: escalating difficulty across all 3 sectors.
+ * Mini-Dreadnought -> Hive Mothership -> Supreme Mothership -> Supreme Artillery -> Omega Dreadnought
+ */
+export const BOSS_RUSH_STAGES: readonly BossRushStage[] = [
+    {
+        index: 0,
+        type: AlienType.MINI_DREADNOUGHT,
+        name: 'MINI DREADNOUGHT',
+        sector: 1,
+        difficultyLevel: 1,
+        hpScale: 1.4,
+        recoveryHp: 0,
+        recoveryShield: 0,
+    },
+    {
+        index: 1,
+        type: AlienType.MOTHERSHIP,
+        name: 'HIVE MOTHERSHIP',
+        sector: 1,
+        difficultyLevel: 2,
+        hpScale: 1.5,
+        recoveryHp: 25,
+        recoveryShield: 50,
+        dropCategory: 'PRIMARY',
+    },
+    {
+        index: 2,
+        type: AlienType.SUPREME_MOTHERSHIP,
+        name: 'SUPREME MOTHERSHIP',
+        sector: 2,
+        difficultyLevel: 2,
+        hpScale: 0.9,
+        recoveryHp: 30,
+        recoveryShield: 60,
+        dropCategory: 'SECONDARY',
+    },
+    {
+        index: 3,
+        type: AlienType.SUPREME_ARTILLERY,
+        name: 'SUPREME ARTILLERY',
+        sector: 2,
+        difficultyLevel: 3,
+        hpScale: 0.95,
+        recoveryHp: 30,
+        recoveryShield: 65,
+        dropCategory: 'PRIMARY',
+    },
+    {
+        index: 4,
+        type: AlienType.BOSS,
+        name: 'OMEGA DREADNOUGHT',
+        sector: 3,
+        difficultyLevel: 3,
+        hpScale: 1.0,
+        recoveryHp: 35,
+        recoveryShield: 100,
+        dropCategory: 'SECONDARY',
+    },
+];
+
+export const spawnBossRushBoss = (stageIndex: number): Alien | null => {
+    const stage = BOSS_RUSH_STAGES[stageIndex];
+    if (!stage) return null;
+
+    const isSineBoss =
+        stage.type === AlienType.SUPREME_MOTHERSHIP || stage.type === AlienType.MOTHERSHIP;
+
+    const boss = createAlien(
+        stage.type,
+        CANVAS_WIDTH / 2,
+        -150,
+        `boss-rush-${stage.index}-${Date.now()}`,
+        stage.difficultyLevel,
+        {
+            movementType: isSineBoss ? MovementType.SINE : MovementType.HOVER,
+            spawnTimer: isSineBoss ? 120 : undefined,
+            burstRemaining: 0,
+            burstTimer: stage.type === AlienType.MINI_DREADNOUGHT ? 0 : 120,
+            spiralAngle: 0,
+            gatlingTimer: stage.type === AlienType.MINI_DREADNOUGHT ? 90 : 180,
+            isGatlingFiring: false,
+        },
+        15
+    );
+
+    const tunedHp = Math.max(1, Math.round(boss.maxHp * stage.hpScale));
+    boss.hp = tunedHp;
+    boss.maxHp = tunedHp;
+    boss.pos.x -= boss.width / 2;
+    boss.startX = boss.pos.x;
+
+    return boss;
 };
 
 export const spawnWaveEnemies = (currentLevel: number, currentWave: number): Alien[] => {

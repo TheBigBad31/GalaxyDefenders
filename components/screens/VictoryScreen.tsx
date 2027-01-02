@@ -1,17 +1,29 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Trophy, RotateCcw, Home } from 'lucide-react';
+import { Trophy, RotateCcw, Home, Timer, Flame } from 'lucide-react';
+import { GameMode } from '../../types';
+import { formatBossRushTime } from '../../systems/bossRush';
 import type { GamepadNavEvent } from '../../App';
 
 interface VictoryScreenProps {
     score: number;
     level: number;
+    gameMode?: GameMode;
+    elapsedMs?: number;
+    bossesDefeated?: number;
     onRestart: () => void;
     onMainMenu: () => void;
     gamepadEvent?: GamepadNavEvent | null;
 }
 
 export const VictoryScreen: React.FC<VictoryScreenProps> = ({
-    score, level, onRestart, onMainMenu, gamepadEvent
+    score,
+    level,
+    gameMode = 'ARCADE',
+    elapsedMs,
+    bossesDefeated,
+    onRestart,
+    onMainMenu,
+    gamepadEvent,
 }) => {
     const [focusedIndex, setFocusedIndex] = useState(0); // 0: REJOUER, 1: MENU
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
@@ -52,15 +64,39 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
                 VICTORY
             </h2>
             <p className="text-cyan-300/90 font-hud text-xs font-bold tracking-[0.34em] uppercase mb-8 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">
-                GALAXY SECTOR {level} SECURED
+                {gameMode === 'BOSS_RUSH'
+                    ? `BOSS RUSH COMPLETED • ${bossesDefeated ?? 5} BOSSES DEFEATED`
+                    : `GALAXY SECTOR ${level} SECURED`}
             </p>
 
-            <div className="bg-[#090617]/85 border border-amber-400/45 rounded-2xl px-10 py-6 text-center mb-8 backdrop-blur-md shadow-[0_0_32px_rgba(250,204,21,0.2)]">
-                <div className="font-hud text-xs text-slate-300 uppercase tracking-[0.25em] mb-1">Final Score</div>
-                <div className="text-4xl font-display font-black text-emerald-400 tracking-wider drop-shadow-[0_0_12px_rgba(52,211,153,0.45)]">
-                    {score.toString().padStart(6, '0')}
+            <div className="bg-[#090617]/85 border border-amber-400/45 rounded-2xl px-10 py-6 text-center mb-8 backdrop-blur-md shadow-[0_0_32px_rgba(250,204,21,0.2)] flex items-center gap-8">
+                <div>
+                    <div className="font-hud text-xs text-slate-300 uppercase tracking-[0.25em] mb-1">
+                        {gameMode === 'BOSS_RUSH' ? 'Boss Rush Score' : 'Final Score'}
+                    </div>
+                    <div className="text-4xl font-display font-black text-emerald-400 tracking-wider drop-shadow-[0_0_12px_rgba(52,211,153,0.45)]">
+                        {score.toString().padStart(6, '0')}
+                    </div>
                 </div>
+                {gameMode === 'BOSS_RUSH' && elapsedMs !== undefined && (
+                    <div className="pl-8 border-l border-amber-400/30">
+                        <div className="font-hud text-xs text-rose-300 uppercase tracking-[0.25em] mb-1 flex items-center justify-center gap-1.5">
+                            <Timer size={13} className="text-amber-300" />
+                            <span>Clear Time</span>
+                        </div>
+                        <div className="text-4xl font-display font-black text-amber-300 tracking-wider tabular-nums drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
+                            {formatBossRushTime(elapsedMs)}
+                        </div>
+                    </div>
+                )}
             </div>
+
+            {gameMode === 'BOSS_RUSH' && (
+                <div className="mb-6 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/70 text-rose-200 font-hud text-xs font-bold tracking-[0.2em]">
+                    <Flame size={14} className="text-amber-400" />
+                    <span>GAUNTLET MASTERED</span>
+                </div>
+            )}
 
             <div className="flex gap-4">
                 <button

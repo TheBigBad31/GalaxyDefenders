@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import { 
-  GameState, AlienType, PowerUpType, PlayerStats, ShipConfig, BossStatus
+  GameState, GameMode, AlienType, PowerUpType, PlayerStats, ShipConfig, BossStatus,
+  BossRushStatus, VictorySummary
 } from '../types';
 import { GameEngine } from '../systems/GameEngine';
 import { GamepadModel } from '../systems/input';
@@ -24,7 +25,10 @@ interface GameCanvasProps {
   onCollectPowerUp: (x: number, y: number, type: PowerUpType, color: string) => void;
   setMissileProgress: (progress: number) => void;
   setBossStatus: (status: BossStatus) => void;
+  setBossRushStatus?: (status: BossRushStatus) => void;
+  onVictory?: (summary: VictorySummary) => void;
   selectedShip: ShipConfig;
+  gameMode: GameMode;
 }
 
 export interface GameCanvasRef {
@@ -35,7 +39,7 @@ export interface GameCanvasRef {
 const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({ 
   gameState, setGameState, setScore, setCombo, setTaunt, setLevel, setHp, setMaxHp,
   setGamepadConnected, setGamepadModel, setShieldEnergy, setPlayerStats, onCollectPowerUp, setMissileProgress,
-  setBossStatus, selectedShip
+  setBossStatus, setBossRushStatus, onVictory, selectedShip, gameMode
 }, ref) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
@@ -81,6 +85,11 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
         onCollectPowerUp,
         setMissileProgress,
         setBossStatus,
+        setBossRushStatus,
+        onVictory: (summary: VictorySummary) => {
+            setGameState(GameState.VICTORY);
+            onVictory?.(summary);
+        },
         onGameOver: async (reason: string) => {
              setGameState(GameState.GAME_OVER);
              setTaunt("Game Over. Try again!");
@@ -123,11 +132,11 @@ const GameCanvas = forwardRef<GameCanvasRef, GameCanvasProps>(({
       prevGameStateRef.current !== GameState.PLAYING &&
       prevGameStateRef.current !== GameState.PAUSED
     ) {
-        engineRef.current.initGame(selectedShip);
+        engineRef.current.initGame(selectedShip, gameMode);
     }
     prevGameStateRef.current = gameState;
     
-  }, [gameState, selectedShip]);
+  }, [gameState, selectedShip, gameMode]);
 
   return (
     <canvas

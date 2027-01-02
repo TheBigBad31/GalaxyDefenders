@@ -1,28 +1,42 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { CheckCircle, Trophy } from 'lucide-react';
-import { ShipConfig } from '../../types';
+import { CheckCircle, Trophy, Flame, Sparkles } from 'lucide-react';
+import { GameMode, ShipConfig } from '../../types';
 import { highScoreService } from '../../services/highScoreService';
 import { PilotPortrait } from '../ui/PilotPortrait';
 import type { GamepadNavEvent } from '../../App';
 
 interface ShipSelectionProps {
     ships: ShipConfig[];
+    gameMode: GameMode;
+    onSelectMode: (mode: GameMode) => void;
     onSelect: (ship: ShipConfig) => void;
     onCancel?: () => void;
     gamepadEvent?: GamepadNavEvent | null;
     disabled?: boolean;
 }
 
-export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, onCancel, gamepadEvent, disabled = false }) => {
+export const ShipSelection: React.FC<ShipSelectionProps> = ({
+    ships,
+    gameMode,
+    onSelectMode,
+    onSelect,
+    onCancel,
+    gamepadEvent,
+    disabled = false,
+}) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
 
     useEffect(() => {
         if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
         lastSeqRef.current = gamepadEvent.seq;
-        const { navX, navY, confirm, cancel } = gamepadEvent.actions;
+        const { navX, navY, confirm, cancel, prevTab, nextTab } = gamepadEvent.actions;
         const cols = 3;
 
+        if (prevTab || nextTab) {
+            onSelectMode(gameMode === 'ARCADE' ? 'BOSS_RUSH' : 'ARCADE');
+            return;
+        }
         if (cancel) {
             onCancel?.();
             return;
@@ -45,12 +59,32 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
                 return Math.min(lastRowStart + col, ships.length - 1);
             });
         }
-    }, [gamepadEvent, ships, selectedIndex, onSelect, onCancel]);
+    }, [gamepadEvent, ships, selectedIndex, gameMode, onSelectMode, onSelect, onCancel]);
 
     useEffect(() => {
         if (disabled) return;
         const cols = 3;
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                onSelectMode(gameMode === 'ARCADE' ? 'BOSS_RUSH' : 'ARCADE');
+                return;
+            }
+            if (e.key === '1') {
+                e.preventDefault();
+                onSelectMode('ARCADE');
+                return;
+            }
+            if (e.key === '2') {
+                e.preventDefault();
+                onSelectMode('BOSS_RUSH');
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                onCancel?.();
+                return;
+            }
             if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
                 e.preventDefault();
                 setSelectedIndex(prev => (prev + 1) % ships.length);
@@ -78,15 +112,51 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [ships, selectedIndex, onSelect, disabled]);
+    }, [ships, selectedIndex, gameMode, onSelectMode, onSelect, onCancel, disabled]);
 
     return (
     <div className="absolute inset-0 bg-[#05020f]/95 z-20 flex flex-col items-center justify-center p-4 lg:p-6 overflow-y-auto backdrop-blur-lg">
-        <div className="text-center mb-5">
+        <div className="text-center mb-4">
             <h2 className="font-display text-3xl md:text-4xl font-black mb-1 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300 tracking-[0.18em] drop-shadow-[0_0_16px_rgba(34,211,238,0.45)]">
                 SELECT YOUR SHIP
             </h2>
-            <p className="text-xs text-cyan-400/80 font-hud tracking-[0.3em] uppercase">PILOT ARCHETYPE & WEAPON SYSTEM</p>
+            <p className="text-xs text-cyan-400/80 font-hud tracking-[0.3em] uppercase mb-3">PILOT ARCHETYPE & WEAPON SYSTEM</p>
+
+            {/* Synchronized Mode Toggle */}
+            <div
+                role="radiogroup"
+                aria-label="Game Mode"
+                className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#090617]/90 border border-cyan-500/35 backdrop-blur-md shadow-lg"
+            >
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={gameMode === 'ARCADE'}
+                    onClick={() => onSelectMode('ARCADE')}
+                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-display text-[11px] font-extrabold tracking-[0.16em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        gameMode === 'ARCADE'
+                            ? 'bg-gradient-to-r from-cyan-500/90 to-blue-600/90 text-white border border-cyan-300/80 shadow-[0_0_16px_rgba(34,211,238,0.4)]'
+                            : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                >
+                    <Sparkles size={13} />
+                    <span>ARCADE</span>
+                </button>
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={gameMode === 'BOSS_RUSH'}
+                    onClick={() => onSelectMode('BOSS_RUSH')}
+                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-display text-[11px] font-extrabold tracking-[0.16em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
+                        gameMode === 'BOSS_RUSH'
+                            ? 'bg-gradient-to-r from-rose-600/95 via-red-600/95 to-amber-600/90 text-white border border-rose-300/80 shadow-[0_0_18px_rgba(244,63,94,0.45)]'
+                            : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                >
+                    <Flame size={13} />
+                    <span>BOSS RUSH</span>
+                </button>
+            </div>
         </div>
 
         <div className="grid grid-cols-3 gap-4 w-full max-w-3xl">
@@ -153,7 +223,7 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
         </div>
 
         <div className="mt-5 text-xs font-hud text-cyan-300/75 tracking-widest">
-            ► [↑/↓/←/→] / STICK NAVIGATE • ENTER / ✕ DEPLOY • ○ BACK
+            ► [↑/↓/←/→] / STICK NAVIGATE • [TAB / L1-R1] MODE • ENTER / ✕ DEPLOY • ○ BACK
         </div>
     </div>
     );

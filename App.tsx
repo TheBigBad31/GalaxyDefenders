@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import GameCanvas, { GameCanvasRef } from './components/GameCanvas';
 import { GameHelp } from './components/GameHelp';
-import { GameState, PlayerStats, PowerUpType, ShipConfig, BossStatus } from './types';
+import { GameState, GameMode, PlayerStats, PowerUpType, ShipConfig, BossStatus, BossRushStatus, VictorySummary } from './types';
 import { Zap } from 'lucide-react';
 import { initAudio, setVolume, syncBgmWithGameState, disposeBgm } from './services/audioService';
 import { SHIPS } from './constants/ships';
 import { BossBar } from './components/ui/BossBar';
+import { BossRushBanner } from './components/ui/BossRushBanner';
+import { createInactiveBossRushStatus } from './systems/bossRush';
 import { MainMenu } from './components/screens/MainMenu';
 import { ShipSelection } from './components/screens/ShipSelection';
 import { GameOver } from './components/screens/GameOver';
@@ -26,6 +28,7 @@ export interface GamepadNavEvent {
 
 const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
+  const [gameMode, setGameMode] = useState<GameMode>('ARCADE');
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState<ComboState>(createComboState);
   const [level, setLevel] = useState(1);
@@ -43,6 +46,8 @@ const App: React.FC = () => {
   const [flyingPowerUps, setFlyingPowerUps] = useState<FlyingPowerUp[]>([]);
   const [selectedShip, setSelectedShip] = useState<ShipConfig>(SHIPS[0]);
   const [bossStatus, setBossStatus] = useState<BossStatus>({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
+  const [bossRushStatus, setBossRushStatus] = useState<BossRushStatus>(createInactiveBossRushStatus);
+  const [victorySummary, setVictorySummary] = useState<VictorySummary | null>(null);
   const [currentUser, setCurrentUser] = useState<UserProfile>(() => authService.getCurrentUser());
   
   const gameCanvasRef = useRef<GameCanvasRef>(null);
@@ -169,6 +174,7 @@ const App: React.FC = () => {
   };
 
   const handleShipSelect = (ship: ShipConfig) => {
+      setVictorySummary(null);
       setSelectedShip(ship);
       setGameState(GameState.PLAYING);
   };
@@ -188,13 +194,15 @@ const App: React.FC = () => {
   };
 
   const handleRestartFromPause = () => {
+      setVictorySummary(null);
       setGameState(GameState.MENU);
       setTimeout(() => setGameState(GameState.PLAYING), 0);
   };
 
   useEffect(() => {
-    syncBgmWithGameState(gameState, level, bossStatus.active);
-  }, [gameState, level, bossStatus.active]);
+    const isBossTheme = bossStatus.active || (gameMode === 'BOSS_RUSH' && gameState === GameState.PLAYING);
+    syncBgmWithGameState(gameState, level, isBossTheme);
+  }, [gameState, level, bossStatus.active, gameMode]);
 
   useEffect(() => {
     return () => {
@@ -224,6 +232,11 @@ const App: React.FC = () => {
                 <BossBar status={bossStatus} />
             </div>
 
+            {/* BOSS RUSH HUD & INTERLUDE WARNING BANNER */}
+            {gameState === GameState.PLAYING && bossRushStatus.active && (
+                <BossRushBanner status={bossRushStatus} />
+            )}
+
             <GameCanvas 
                     ref={gameCanvasRef}
                     gameState={gameState} 
@@ -241,12 +254,17 @@ const App: React.FC = () => {
                     onCollectPowerUp={handlePowerUpCollection}
                     setMissileProgress={setMissileProgress}
                     setBossStatus={setBossStatus}
+                    setBossRushStatus={setBossRushStatus}
+                    onVictory={setVictorySummary}
                     selectedShip={selectedShip}
+                    gameMode={gameMode}
                 />
 
                 {/* Menu Overlay */}
                 {gameState === GameState.MENU && !showHelp && (
                     <MainMenu 
+                        gameMode={gameMode}
+                        onSelectMode={setGameMode}
                         onStart={handleStartGame}
                         onHelp={() => setShowHelp(true)}
                         gamepadConnected={gamepadConnected}
@@ -260,6 +278,8 @@ const App: React.FC = () => {
                 {gameState === GameState.SHIP_SELECT && (
                     <ShipSelection 
                         ships={SHIPS}
+                        gameMode={gameMode}
+                        onSelectMode={setGameMode}
                         onSelect={handleShipSelect}
                         onCancel={() => setGameState(GameState.MENU)}
                         gamepadEvent={screenGamepadEvent}
@@ -283,6 +303,8 @@ const App: React.FC = () => {
                     <PauseOverlay
                         score={score}
                         level={level}
+                        gameMode={gameMode}
+                        bossRushStatus={bossRushStatus}
                         onResume={() => setGameState(GameState.PLAYING)}
                         onRestart={handleRestartFromPause}
                         onChangeShip={() => setGameState(GameState.SHIP_SELECT)}
@@ -309,8 +331,11 @@ const App: React.FC = () => {
                 {/* Victory Overlay */}
                 {gameState === GameState.VICTORY && (
                     <VictoryScreen
-                        score={score}
-                        level={level}
+                        score={victorySummary?.score ?? score}
+                        level={victorySummary?.level ?? level}
+                        gameMode={victorySummary?.mode ?? gameMode}
+                        elapsedMs={victorySummary?.elapsedMs ?? (gameMode === 'BOSS_RUSH' ? bossRushStatus.elapsedMs : undefined)}
+                        bossesDefeated={victorySummary?.bossesDefeated ?? (gameMode === 'BOSS_RUSH' ? bossRushStatus.totalStages : undefined)}
                         onRestart={handleRestartFromPause}
                         onMainMenu={() => setGameState(GameState.MENU)}
                         gamepadEvent={screenGamepadEvent}

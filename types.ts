@@ -11,6 +11,44 @@ export enum GameState {
   VICTORY = 'VICTORY'
 }
 
+export type GameMode = 'ARCADE' | 'BOSS_RUSH';
+
+export interface BossRushStage {
+  index: number;
+  type: AlienType;
+  name: string;
+  sector: number;
+  difficultyLevel: number;
+  hpScale: number;
+  recoveryHp: number;
+  recoveryShield: number;
+  dropCategory?: PowerUpCategory;
+}
+
+export interface BossRushStatus {
+  active: boolean;
+  stageIndex: number;
+  totalStages: number;
+  stageName: string;
+  bossType: AlienType | null;
+  sector: number;
+  inInterlude: boolean;
+  interludeRemainingFrames: number;
+  interludeTotalFrames: number;
+  elapsedFrames: number;
+  elapsedMs: number;
+  completed: boolean;
+  recoveryNote?: string;
+}
+
+export interface VictorySummary {
+  mode: GameMode;
+  score: number;
+  level: number;
+  elapsedMs: number;
+  bossesDefeated: number;
+}
+
 export type BossPhase = 1 | 2 | 3;
 
 export type BossModuleKind = 'TURRET' | 'SHIELD_GEN' | 'LAUNCH_BAY' | 'CANNON' | 'CORE';

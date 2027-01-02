@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { HelpCircle, Gamepad2, Play, Trophy, X } from 'lucide-react';
+import { HelpCircle, Gamepad2, Play, Trophy, X, Flame, Sparkles } from 'lucide-react';
+import { GameMode } from '../../types';
 import { UserProfile, authService } from '../../services/authService';
 import { highScoreService, HighScoreEntry, LeaderboardSource } from '../../services/highScoreService';
 import { PlayerProfileBadge } from '../ui/PlayerProfileBadge';
@@ -9,6 +10,8 @@ import { GamepadModel } from '../../systems/input';
 import type { GamepadNavEvent } from '../../App';
 
 interface MainMenuProps {
+    gameMode: GameMode;
+    onSelectMode: (mode: GameMode) => void;
     onStart: () => void;
     onHelp: () => void;
     gamepadConnected: boolean;
@@ -24,6 +27,8 @@ const getControllerLabel = (model?: GamepadModel): string => {
 };
 
 export const MainMenu: React.FC<MainMenuProps> = ({
+    gameMode,
+    onSelectMode,
     onStart,
     onHelp,
     gamepadConnected,
@@ -64,10 +69,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
     const top10 = leaderboardEntries;
 
+    const toggleMode = () => {
+        onSelectMode(gameMode === 'ARCADE' ? 'BOSS_RUSH' : 'ARCADE');
+    };
+
     useEffect(() => {
         if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
         lastSeqRef.current = gamepadEvent.seq;
-        const { confirm, cancel, pause, navX, navY } = gamepadEvent.actions;
+        const { confirm, cancel, pause, prevTab, nextTab, navX, navY } = gamepadEvent.actions;
 
         if (showHallOfFame) {
             if (cancel || confirm) {
@@ -76,8 +85,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             return;
         }
 
+        if (prevTab || nextTab) {
+            toggleMode();
+            return;
+        }
+
         if (pause) {
             onStart();
+            return;
+        }
+
+        if (focusedIndex === 0 && navX !== 0) {
+            onSelectMode(navX > 0 ? 'BOSS_RUSH' : 'ARCADE');
             return;
         }
 
@@ -90,7 +109,36 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             else if (focusedIndex === 1) onHelp();
             else if (focusedIndex === 2) setShowHallOfFame(true);
         }
-    }, [gamepadEvent, showHallOfFame, focusedIndex, onStart, onHelp]);
+    }, [gamepadEvent, showHallOfFame, focusedIndex, gameMode, onSelectMode, onStart, onHelp]);
+
+    useEffect(() => {
+        if (showHallOfFame) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'q' || e.key === 'Q') {
+                e.preventDefault();
+                onSelectMode('ARCADE');
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                e.preventDefault();
+                onSelectMode('BOSS_RUSH');
+            } else if (e.key === 'Tab') {
+                e.preventDefault();
+                onSelectMode(gameMode === 'ARCADE' ? 'BOSS_RUSH' : 'ARCADE');
+            } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                e.preventDefault();
+                setFocusedIndex((prev) => (prev + 1) % 3);
+            } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'z' || e.key === 'Z') {
+                e.preventDefault();
+                setFocusedIndex((prev) => (prev - 1 + 3) % 3);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (focusedIndex === 0) onStart();
+                else if (focusedIndex === 1) onHelp();
+                else if (focusedIndex === 2) setShowHallOfFame(true);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [showHallOfFame, focusedIndex, gameMode, onSelectMode, onStart, onHelp]);
 
     return (
         <div className="absolute inset-0 bg-[#05020f] flex flex-col items-center justify-center z-10 overflow-hidden">
@@ -131,7 +179,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             {/* Google Login Banner if Guest */}
             {currentUser.isGuest && (
-                <div className="mb-6 relative z-10">
+                <div className="mb-4 relative z-10">
                     <GoogleLoginButton 
                         onClick={() => authService.promptGoogleAccountChooser()} 
                         text="SE CONNECTER AVEC GOOGLE"
@@ -139,16 +187,58 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </div>
             )}
 
+            {/* Game Mode Selector: ARCADE vs BOSS RUSH */}
+            <div
+                role="radiogroup"
+                aria-label="Game Mode"
+                className="mb-5 relative z-10 flex items-center gap-2 p-1.5 rounded-xl bg-[#090617]/90 border border-cyan-500/35 backdrop-blur-md shadow-xl"
+            >
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={gameMode === 'ARCADE'}
+                    onClick={() => onSelectMode('ARCADE')}
+                    className={`flex items-center gap-2 px-5 py-2 rounded-lg font-display text-xs font-extrabold tracking-[0.16em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        gameMode === 'ARCADE'
+                            ? 'bg-gradient-to-r from-cyan-500/90 to-blue-600/90 text-white border border-cyan-300/80 shadow-[0_0_20px_rgba(34,211,238,0.45)]'
+                            : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
+                    }`}
+                >
+                    <Sparkles size={14} className={gameMode === 'ARCADE' ? 'text-cyan-100' : 'text-cyan-400/70'} />
+                    <span>ARCADE</span>
+                </button>
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={gameMode === 'BOSS_RUSH'}
+                    onClick={() => onSelectMode('BOSS_RUSH')}
+                    className={`flex items-center gap-2 px-5 py-2 rounded-lg font-display text-xs font-extrabold tracking-[0.16em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
+                        gameMode === 'BOSS_RUSH'
+                            ? 'bg-gradient-to-r from-rose-600/95 via-red-600/95 to-amber-600/90 text-white border border-rose-300/80 shadow-[0_0_22px_rgba(244,63,94,0.5)]'
+                            : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
+                    }`}
+                >
+                    <Flame size={14} className={gameMode === 'BOSS_RUSH' ? 'text-amber-200' : 'text-rose-400/80'} />
+                    <span>BOSS RUSH</span>
+                </button>
+            </div>
+
             {/* Primary Action Button */}
             <button
                 onClick={onStart}
                 onMouseEnter={() => setFocusedIndex(0)}
-                className={`group relative z-10 px-12 py-4 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display text-lg font-extrabold rounded-xl transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05020f] shadow-[0_0_32px_rgba(34,211,238,0.5)] border border-cyan-300/80 flex items-center gap-3 ${
+                className={`group relative z-10 px-12 py-4 ${
+                    gameMode === 'BOSS_RUSH'
+                        ? 'bg-gradient-to-r from-rose-600 via-red-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 shadow-[0_0_32px_rgba(244,63,94,0.55)] border-rose-300/80 focus-visible:ring-rose-300'
+                        : 'bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 shadow-[0_0_32px_rgba(34,211,238,0.5)] border-cyan-300/80 focus-visible:ring-cyan-300'
+                } text-white font-display text-lg font-extrabold rounded-xl transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05020f] border flex items-center gap-3 ${
                     focusedIndex === 0 ? 'scale-105 ring-2 ring-cyan-300 ring-offset-2 ring-offset-[#05020f]' : ''
                 }`}
             >
                 <Play size={22} className="fill-white group-hover:translate-x-1 transition-transform" />
-                <span className="tracking-[0.18em]">ENGAGE MISSION</span>
+                <span className="tracking-[0.18em]">
+                    {gameMode === 'BOSS_RUSH' ? 'LAUNCH BOSS RUSH' : 'ENGAGE MISSION'}
+                </span>
             </button>
 
             {/* Secondary Action Buttons */}
@@ -280,7 +370,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         </span>
                     </div>
                     <span className="text-[10px] font-mono text-emerald-300/80 tracking-wider">
-                        ✕ Start
+                        L1/R1 Mode • ✕ Start
                     </span>
                 </div>
             )}
