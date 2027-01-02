@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CheckCircle, Trophy } from 'lucide-react';
 import { ShipConfig } from '../../types';
 import { highScoreService } from '../../services/highScoreService';
+import { PilotPortrait } from '../ui/PilotPortrait';
 import type { GamepadNavEvent } from '../../App';
 
 interface ShipSelectionProps {
@@ -107,6 +108,11 @@ export const ShipSelection: React.FC<ShipSelectionProps> = ({ ships, onSelect, o
                             }
                         `}
                     >
+                        {/* Pilot Portrait Badge (top-left) */}
+                        <div className="absolute top-3 left-3 z-20">
+                            <PilotPortrait shipId={ship.id} size="sm" label={ship.name} />
+                        </div>
+
                         {/* HD 512x512 Option B Maîtrisée Ship Sprite */}
                         <div className="w-24 h-24 flex items-center justify-center relative">
                             <div className="absolute inset-1 bg-cyan-500/10 rounded-full blur-xl group-hover:bg-cyan-400/20 transition-opacity" />

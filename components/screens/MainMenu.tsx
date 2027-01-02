@@ -4,6 +4,7 @@ import { UserProfile, authService } from '../../services/authService';
 import { highScoreService } from '../../services/highScoreService';
 import { PlayerProfileBadge } from '../ui/PlayerProfileBadge';
 import { GoogleLoginButton } from '../ui/GoogleLoginButton';
+import { PilotPortrait } from '../ui/PilotPortrait';
 import { GamepadModel } from '../../systems/input';
 import type { GamepadNavEvent } from '../../App';
 
@@ -182,11 +183,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                                                 : 'bg-gray-950/70 border-gray-800/80 text-gray-200'
                                         }`}
                                     >
-                                        <div className="flex items-center gap-3 min-w-0">
+                                        <div className="flex items-center gap-2.5 min-w-0">
                                             <span className={`w-6 font-black ${idx === 0 ? 'text-amber-400' : 'text-cyan-400'}`}>
                                                 #{idx + 1}
                                             </span>
-                                            <span className="font-bold truncate max-w-[140px]">
+                                            <PilotPortrait shipId={entry.shipId} size="xs" label={entry.pilotName} />
+                                            <span className="font-bold truncate max-w-[130px]">
                                                 {entry.pilotName}
                                             </span>
                                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-300 uppercase">

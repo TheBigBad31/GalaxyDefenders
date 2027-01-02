@@ -36,47 +36,58 @@ export const VictoryScreen: React.FC<VictoryScreenProps> = ({
     }, [gamepadEvent, focusedIndex, onRestart, onMainMenu]);
 
     return (
-    <div className="absolute inset-0 bg-gray-950/90 z-20 flex flex-col items-center justify-center p-8 backdrop-blur-md">
-        <Trophy size={64} className="text-yellow-400 mb-4 drop-shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-bounce" />
-        <h2 className="text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-cyan-400 mb-2">
-            VICTORY
-        </h2>
-        <p className="text-cyan-400/80 font-mono text-xs tracking-[0.3em] mb-8">
-            GALAXY SECTOR {level} SECURED
-        </p>
+    <div className="absolute inset-0 bg-[#05020f] z-20 flex flex-col items-center justify-center p-8 overflow-hidden">
+        {/* Key Art Atmospheric Backdrop */}
+        <img
+            src="/assets/ui/victory_keyart.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover opacity-80 select-none pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#05020f]/75 via-[#05020f]/50 to-[#05020f]/90 pointer-events-none" />
 
-        <div className="bg-gray-900/80 border border-yellow-500/40 rounded-2xl px-10 py-6 text-center mb-8 shadow-[0_0_30px_rgba(250,204,21,0.15)]">
-            <div className="text-xs text-gray-400 uppercase tracking-widest mb-1">Final Score</div>
-            <div className="text-4xl font-mono font-black text-green-400 tracking-wider">
-                {score.toString().padStart(6, '0')}
+        <div className="relative z-10 flex flex-col items-center text-center">
+            <Trophy size={64} className="text-amber-400 mb-4 drop-shadow-[0_0_24px_rgba(250,204,21,0.65)] animate-bounce" />
+            <h2 className="font-display text-5xl md:text-6xl font-black tracking-[0.18em] text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-white to-cyan-300 drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] mb-2">
+                VICTORY
+            </h2>
+            <p className="text-cyan-300/90 font-hud text-xs font-bold tracking-[0.34em] uppercase mb-8 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">
+                GALAXY SECTOR {level} SECURED
+            </p>
+
+            <div className="bg-[#090617]/85 border border-amber-400/45 rounded-2xl px-10 py-6 text-center mb-8 backdrop-blur-md shadow-[0_0_32px_rgba(250,204,21,0.2)]">
+                <div className="font-hud text-xs text-slate-300 uppercase tracking-[0.25em] mb-1">Final Score</div>
+                <div className="text-4xl font-display font-black text-emerald-400 tracking-wider drop-shadow-[0_0_12px_rgba(52,211,153,0.45)]">
+                    {score.toString().padStart(6, '0')}
+                </div>
             </div>
-        </div>
 
-        <div className="flex gap-4">
-            <button
-                onClick={onRestart}
-                onMouseEnter={() => setFocusedIndex(0)}
-                className={`flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-cyan-400 bg-cyan-950/60 hover:bg-cyan-900/80 text-cyan-300 font-bold tracking-wider text-sm transition-all hover:scale-105 ${
-                    focusedIndex === 0 ? 'scale-105 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.3)]' : 'opacity-80'
-                }`}
-            >
-                <RotateCcw size={18} />
-                REJOUER
-            </button>
-            <button
-                onClick={onMainMenu}
-                onMouseEnter={() => setFocusedIndex(1)}
-                className={`flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-gray-600 bg-gray-900/80 hover:bg-gray-800 text-gray-300 font-bold tracking-wider text-sm transition-all hover:scale-105 ${
-                    focusedIndex === 1 ? 'scale-105 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.3)]' : 'opacity-80'
-                }`}
-            >
-                <Home size={18} />
-                MENU
-            </button>
-        </div>
+            <div className="flex gap-4">
+                <button
+                    onClick={onRestart}
+                    onMouseEnter={() => setFocusedIndex(0)}
+                    className={`flex items-center gap-2 px-7 py-3.5 rounded-xl border border-cyan-300/80 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-display font-extrabold tracking-[0.16em] text-sm transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        focusedIndex === 0 ? 'scale-105 ring-2 ring-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.45)]' : 'opacity-85'
+                    }`}
+                >
+                    <RotateCcw size={18} />
+                    REJOUER
+                </button>
+                <button
+                    onClick={onMainMenu}
+                    onMouseEnter={() => setFocusedIndex(1)}
+                    className={`flex items-center gap-2 px-7 py-3.5 rounded-xl border border-slate-500/70 bg-[#0c081d]/90 hover:bg-[#161030] text-slate-200 font-display font-extrabold tracking-[0.16em] text-sm transition-transform duration-200 hover:scale-105 backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
+                        focusedIndex === 1 ? 'scale-105 ring-2 ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.3)]' : 'opacity-85'
+                    }`}
+                >
+                    <Home size={18} />
+                    MENU
+                </button>
+            </div>
 
-        <div className="mt-6 text-xs font-mono text-cyan-400/60 animate-pulse tracking-widest">
-            ► SPACE / ○ MENU • [←/→] / STICK NAVIGATE • ✕ VALIDER
+            <div className="mt-6 text-xs font-hud text-cyan-300/75 animate-pulse tracking-[0.2em]">
+                ► SPACE / ○ MENU • [←/→] / STICK NAVIGATE • ✕ VALIDER
+            </div>
         </div>
     </div>
     );

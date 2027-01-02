@@ -4,6 +4,7 @@ import { ShipBlueprint } from './ShipBlueprint';
 import { GameState, PlayerStats, ShipConfig } from '../types';
 import { UserProfile, authService } from '../services/authService';
 import { PlayerProfileBadge } from './ui/PlayerProfileBadge';
+import { PilotPortrait } from './ui/PilotPortrait';
 import { ComboState } from '../systems/combo';
 import { GamepadModel } from '../systems/input';
 
@@ -53,8 +54,17 @@ export const SidePanel: React.FC<SidePanelProps> = ({
     return (
         <div id="ship-panel" className="w-[290px] lg:w-[270px] bg-[#070512]/92 backdrop-blur-xl border border-cyan-500/40 rounded-xl overflow-hidden shadow-[0_0_32px_rgba(34,211,238,0.16)] flex flex-col z-20 lg:self-stretch max-h-[calc(100vh-1.5rem)] shrink-0">
             {/* Top Pilot Profile Header */}
-            <div className="bg-[#0c081d]/95 p-2.5 border-b border-cyan-500/25 flex justify-between items-center">
+            <div className="bg-[#0c081d]/95 p-2.5 border-b border-cyan-500/25 flex justify-between items-center gap-2">
                 <PlayerProfileBadge user={currentUser} compact={false} />
+                {(selectedShip || shipId) && (
+                    <div className="flex items-center gap-1.5 shrink-0" title={`Pilote actif : ${selectedShip?.name ?? shipId}`}>
+                        <PilotPortrait
+                            shipId={selectedShip?.id ?? shipId ?? ''}
+                            size="sm"
+                            label={selectedShip?.name ?? shipId}
+                        />
+                    </div>
+                )}
             </div>
 
             {/* Main HUD Component */}
