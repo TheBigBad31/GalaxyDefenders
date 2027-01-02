@@ -40,8 +40,8 @@ export const spawnStrikeWing = (
 
     const wingCount = 2;
     for (let i = 1; i <= wingCount; i++) {
-        const xOffset = i * 84;
-        const yOffset = -i * 68;
+        const xOffset = i * 94;
+        const yOffset = -i * 78;
         const timeLag = i * 14;
         const type = i === 1 ? innerWingType : outerWingType;
 

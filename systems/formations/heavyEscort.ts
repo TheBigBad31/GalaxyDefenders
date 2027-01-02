@@ -58,16 +58,19 @@ export const spawnHeavyEscort = (level: number, squadIndex: number, opts: HeavyE
 
     for (let i = 0; i < guardList.length; i++) {
         const xDir = i % 2 === 0 ? -1 : 1;
-        const xOffset = (heavy.width / 2 + 64 + Math.floor(i / 2) * 74) * xDir;
+        const xOffset = (heavy.width / 2 + 86 + Math.floor(i / 2) * 86) * xDir;
         const yOffset = 36;
         const gType = guardList[i];
-        const guardX = Math.max(30, Math.min(CANVAS_WIDTH - 100, centerX + xOffset));
-
-        squad.push(createAlien(gType, guardX, startY + yOffset, squadId, level, {
+        const guard = createAlien(gType, centerX, startY + yOffset, squadId, level, {
             movementType: MovementType.SINE,
-            startX: guardX,
+            startX: centerX,
             timeOffset: i * 20
-        }, wave));
+        }, wave);
+        const guardX = Math.max(24, Math.min(CANVAS_WIDTH - guard.width - 24, centerX + xOffset - guard.width / 2));
+        guard.pos.x = guardX;
+        guard.startX = guardX;
+
+        squad.push(guard);
     }
 
     return squad;

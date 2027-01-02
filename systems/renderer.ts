@@ -836,26 +836,26 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
         ctx.restore();
     }
 
-    // Ship Sprite Render + 2.5D Banking Animation, Wingtip Contrails & Differential Thrusters
+    // Ship Sprite Render + Vertical 2.5D Roll (no yaw tilt), Wingtip Contrails & Differential Thrusters
     ctx.save();
     const hoverBob = Math.sin(gameTime * 0.08) * 1.1;
     ctx.translate(cx, cy + hoverBob);
     drawGlow(ctx, player.color, 0, 0, Math.max(player.width, player.height) * 0.72, 0.42);
 
-    // Lean rotation angle (-15 deg to +15 deg) + 2.5D perspective banking compression
-    const leanAngle = (player.lean / 2) * (Math.PI / 12);
-    const bankScaleX = 1 - Math.min(1, Math.abs(player.lean) / 2) * 0.13;
-    ctx.rotate(leanAngle);
-    ctx.scale(bankScaleX, 1);
+    // Pure longitudinal roll (ship stays strictly vertical, 0° yaw rotation)
+    const rollNorm = Math.max(-1, Math.min(1, player.lean / 2));
+    const rollAbs = Math.abs(rollNorm);
+    const rollScaleX = 1 - rollAbs * 0.28;
+    ctx.scale(rollScaleX, 1);
 
     const thrusterColor = getShipThrusterColor(player.shipId);
     const prevOp = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
 
-    // Wingtip contrail streaks when banking sharply
-    if (Math.abs(player.lean) > 0.35) {
-        const contrailAlpha = Math.min(0.55, (Math.abs(player.lean) - 0.3) * 0.32);
-        const trailLen = 14 + Math.abs(player.lean) * 10;
+    // Vertical wingtip contrail streaks when rolling sharply
+    if (rollAbs > 0.18) {
+        const contrailAlpha = Math.min(0.55, (rollAbs - 0.15) * 0.6);
+        const trailLen = 14 + rollAbs * 20;
         const wingX = player.width * 0.44;
         const wingY = player.height * 0.26;
         ctx.strokeStyle = thrusterColor;
@@ -864,9 +864,9 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
         ctx.globalAlpha = contrailAlpha;
         ctx.beginPath();
         ctx.moveTo(-wingX, wingY);
-        ctx.lineTo(-wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.lineTo(-wingX, wingY + trailLen);
         ctx.moveTo(wingX, wingY);
-        ctx.lineTo(wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.lineTo(wingX, wingY + trailLen);
         ctx.stroke();
     }
 
@@ -928,7 +928,28 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
 
         drawCachedSprite(ctx, cache, spriteKey, -player.width / 2, -player.height / 2, player.width, player.height);
     }
-    
+
+    // Subtle specular wing highlight on the raised wing during roll for 3D depth
+    if (rollAbs > 0.12) {
+        const raisedSide = rollNorm > 0 ? -1 : 1; // rolling right raises left wing
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = rollAbs * 0.22;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(
+            raisedSide * player.width * 0.18,
+            0,
+            player.width * 0.16,
+            player.height * 0.32,
+            0,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = prevOp;
+    }
+
     ctx.restore();
 };
 

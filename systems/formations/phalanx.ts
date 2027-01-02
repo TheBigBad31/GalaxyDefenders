@@ -23,8 +23,8 @@ export const spawnPhalanx = (level: number, squadIndex: number, opts: PhalanxOpt
     const frontCols = opts.frontCols ?? 3;
     const backCols = opts.backCols ?? 2;
 
-    const gap = 94;
-    const rowSpacing = 84;
+    const gap = 104;
+    const rowSpacing = 92;
     const maxCols = Math.max(frontCols, backCols);
     const totalWidth = (maxCols - 1) * gap;
     const centerX = Math.max(totalWidth / 2 + 60, Math.min(CANVAS_WIDTH - totalWidth / 2 - 120, CANVAS_WIDTH / 2 + (Math.random() - 0.5) * 200));
