@@ -8,7 +8,7 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { nextEntityId } from '../../utils/id';
-import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
+import { COMBAT_ARENA_BOUNDS, isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 export class JellyfishAlien extends AlienEntity {
     private shotIndex = 0;
@@ -25,12 +25,22 @@ export class JellyfishAlien extends AlienEntity {
             stepAlienPath(this, ctx);
             if (!this.active || this.pathState.phase === 'DELAY' || this.pathState.phase === 'DONE') return;
         } else {
-            // Gentle floating descent with sine wave (no infinite bounce)
+            // Gentle floating patrol inside visible combat band until destroyed
+            const minX = COMBAT_ARENA_BOUNDS.minX;
+            const maxX = Math.max(minX, COMBAT_ARENA_BOUNDS.maxX - this.width);
+            const minY = COMBAT_ARENA_BOUNDS.minY;
+            const maxY = Math.max(minY, COMBAT_ARENA_BOUNDS.maxY - this.height);
             const prevX = this.pos.x;
             const prevY = this.pos.y;
-            this.pos.y += this.vy * 0.7;
+            if (this.pos.y < maxY * 0.7) {
+                this.pos.y += Math.max(0.4, Math.abs(this.vy) * 0.7);
+            } else if (this.pos.y > maxY) {
+                this.pos.y -= 1.2;
+            } else {
+                this.pos.y = Math.max(minY, Math.min(maxY, this.pos.y + Math.cos(ctx.gameTime * 0.03 + this.timeOffset) * 0.8));
+            }
             this.pos.x += Math.sin(ctx.gameTime * 0.04 + this.timeOffset) * 1.2;
-            this.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - this.width, this.pos.x));
+            this.pos.x = Math.max(minX, Math.min(maxX, this.pos.x));
             this.vx = this.pos.x - prevX;
             const dy = this.pos.y - prevY;
             if (this.vx * this.vx + dy * dy > 0.0004) this.headingAngle = Math.atan2(dy, this.vx);
