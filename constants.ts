@@ -132,9 +132,9 @@ export const MISSILE_BLAST_DURATION = WEAPON_BALANCE.MISSILE.BLAST_DURATION;
 export const MISSILE_STATS = WEAPON_BALANCE.MISSILE.STATS;
 
 // Sniper Timing (Frames at 60fps)
-export const SNIPER_AIM_DURATION = 110; 
-export const SNIPER_LOCK_DURATION = 40;  
-export const SNIPER_COOLDOWN = 170;      
+export const SNIPER_AIM_DURATION = 75; 
+export const SNIPER_LOCK_DURATION = 28;  
+export const SNIPER_COOLDOWN = 135;      
 
 // Damage Config
 export const DAMAGE_VALUES: Record<string, number> = {
@@ -146,6 +146,10 @@ export const DAMAGE_VALUES: Record<string, number> = {
     'ENEMY_HOMING': 18,
     'ENEMY_GALAXY': 15,
     'ENEMY_POD': 12,
+    'ENEMY_WAVE': 12,
+    'ENEMY_BOOMERANG': 14,
+    'ENEMY_PLASMA_RING': 16,
+    'ENEMY_STASIS': 10,
     'UFO_BEAM': 3, 
     'BOSS': 22,
     'KAMIKAZE_COLLISION': 40,
@@ -208,8 +212,8 @@ export const getWaveFreezeThreshold = (level: number): number => {
 };
 
 export const WAVE_CONFIG = {
-  baseInterval: 270, // 4.5 Seconds (60fps) — Raiden arcade tempo
-  minInterval: 90,   // Minimum 1.5 Seconds cap
+  baseInterval: 360, // 6.0 Seconds (60fps) — readable arcade tempo
+  minInterval: 150,  // Minimum 2.5 Seconds cap
   emptyClearInterval: 45, // 0.75 Seconds when screen cleared
   wavesPerLevel: 15, 
   maxAliensBase: 14,  
@@ -219,24 +223,24 @@ export const WAVE_CONFIG = {
 export const BOSS_SCORE_THRESHOLD = 9999999; 
 
 export const PLAYER_SIZE = { width: 64, height: 64 };
-export const ALIEN_SIZE = { width: 56, height: 56 };
-export const INTERCEPTOR_SIZE = { width: 62, height: 56 };
-export const BEAM_CORVETTE_SIZE = { width: 78, height: 72 };
-export const MINELAYER_SIZE = { width: 72, height: 66 };
-export const GUNNER_SIZE = { width: 76, height: 66 }; 
-export const ARTILLERY_SIZE = { width: 96, height: 80 }; 
-export const ELITE_SIZE = { width: 92, height: 92 };
-export const MOTHERSHIP_SIZE = { width: 138, height: 84 }; 
-export const MINI_DREADNOUGHT_SIZE = { width: 124, height: 104 };
-export const KAMIKAZE_SIZE = { width: 32, height: 32 }; 
+export const ALIEN_SIZE = { width: 68, height: 68 };
+export const INTERCEPTOR_SIZE = { width: 74, height: 68 };
+export const BEAM_CORVETTE_SIZE = { width: 92, height: 84 };
+export const MINELAYER_SIZE = { width: 84, height: 78 };
+export const GUNNER_SIZE = { width: 90, height: 78 }; 
+export const ARTILLERY_SIZE = { width: 112, height: 94 }; 
+export const ELITE_SIZE = { width: 108, height: 108 };
+export const MOTHERSHIP_SIZE = { width: 160, height: 98 }; 
+export const MINI_DREADNOUGHT_SIZE = { width: 144, height: 120 };
+export const KAMIKAZE_SIZE = { width: 46, height: 46 }; 
 export const SUPREME_ARTILLERY_SIZE = { width: 196, height: 156 };
 export const SUPREME_MOTHERSHIP_SIZE = { width: 220, height: 132 };
 export const BOSS_SIZE = { width: 224, height: 186 };
-export const UFO_SIZE = { width: 84, height: 44 };
+export const UFO_SIZE = { width: 100, height: 54 };
 export const BULLET_SIZE = { width: 6, height: 16 };
 export const BULLET_HOMING_SPEED = 2.5;
 
-export const POWERUP_SIZE = { width: 24, height: 24 };
+export const POWERUP_SIZE = { width: 40, height: 40 };
 export const POWERUP_SPEED = POWERUP_BALANCE.SPEED; 
 export const POWERUP_CHANCE = POWERUP_BALANCE.CHANCE; 
 export const POWERUP_CYCLE_TIME = POWERUP_BALANCE.CYCLE_TIME; 
@@ -289,6 +293,10 @@ export const COLORS = {
   enemyBulletHeavy: '#fbbf24',
   enemyBulletSniper: '#ef4444',
   enemyBulletDestructible: '#fbbf24', 
+  enemyBulletWave: '#2dd4bf',
+  enemyBulletBoomerang: '#f59e0b',
+  enemyBulletPlasmaRing: '#fb7185',
+  enemyBulletStasis: '#38bdf8',
   text: '#ffffff',
   powerupBeam: '#22d3ee',    
   powerupSpread: '#facc15',  

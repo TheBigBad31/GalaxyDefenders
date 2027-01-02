@@ -19,7 +19,7 @@ export interface SpecialPatternOptions {
 }
 
 const speedScaleFor = (level: number): number =>
-    Math.min(1.35, 0.94 + (getEnemySpeedMultiplier(level) - 1) * 0.55);
+    Math.min(0.98, 0.64 + (getEnemySpeedMultiplier(level) - 1) * 0.42);
 
 // (17) PLUIE DE PIQUÉS (Kamikaze Rush): Vagues échelonnées plongeant en piqué rapide jusqu'à sortie bas
 export const spawnKamikazeRush = (level: number, opts: SpecialPatternOptions = {}): Alien[] => {
@@ -48,19 +48,19 @@ export const spawnKamikazeRush = (level: number, opts: SpecialPatternOptions = {
                 { x: startX, y: -70 },
                 { x: startX + drift * 0.35, y: 260 },
                 { x: targetX, y: 460 },
-                65,
+                90,
                 'easeIn'
             )
         ];
         const exit: CubicBezierSegment[] = [
-            makeLineSegment({ x: targetX, y: 460 }, { x: targetX + drift * 0.4, y: CANVAS_HEIGHT + 120 }, 52, 'easeIn')
+            makeLineSegment({ x: targetX, y: 460 }, { x: targetX + drift * 0.4, y: CANVAS_HEIGHT + 120 }, 75, 'easeIn')
         ];
 
         squad.push(createPathAlien(
             type,
             createPathState({
                 patternId: 'KAMIKAZE_RUSH',
-                delay: baseDelay + i * 11,
+                delay: baseDelay + i * 15,
                 enterSegments: enter,
                 exitSegments: exit,
                 fireMode: type === AlienType.KAMIKAZE ? 'NONE' : 'AIMED',
@@ -160,7 +160,7 @@ export const spawnDanmakuFlower = (level: number, opts: SpecialPatternOptions = 
             enterSegments: [makeLineSegment({ x: cx, y: -100 }, entryPoint, 65, 'easeOut')],
             action: {
                 kind: 'ORBIT',
-                duration: 185, // 1 full graceful 360° orbit (~3.1s)
+                duration: 330, // 1 full graceful 360° orbit (~5.5s)
                 centerX: cx,
                 centerY: cy,
                 radiusX: rx,
@@ -207,7 +207,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
             p1: { x: 140, y: CANVAS_HEIGHT - 150 },
             p2: { x: 240, y: 420 },
             p3: { x: 380, y: 240 },
-            duration: 95,
+            duration: 115,
             easing: 'easeOut'
         }
     ];
@@ -217,7 +217,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
             p1: { x: 460, y: 130 },
             p2: { x: 520, y: 20 },
             p3: { x: 580, y: -120 },
-            duration: 70,
+            duration: 90,
             easing: 'easeIn'
         }
     ];
@@ -226,7 +226,7 @@ export const spawnRearAmbush = (level: number, opts: SpecialPatternOptions = {})
 
     const squad: Alien[] = [];
     for (let i = 0; i < perSide; i++) {
-        const delay = baseDelay + telegraphDuration + i * 14;
+        const delay = baseDelay + telegraphDuration + i * 18;
         const rightDelay = delay + 6;
 
         squad.push(createPathAlien(

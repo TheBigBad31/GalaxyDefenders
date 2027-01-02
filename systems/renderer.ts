@@ -441,6 +441,50 @@ const renderBlastZones = (ctx: CanvasRenderingContext2D, blastZones: BlastZone[]
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < blastZones.length; i++) {
         const zone = blastZones[i];
+
+        if (zone.kind === 'STASIS') {
+            const fadeAlpha = Math.min(1, zone.life * 4);
+            const r = zone.radius * (1 + Math.sin(gameTime * 0.08) * 0.03);
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+
+            // Translucent temporal stasis dome
+            const grad = ctx.createRadialGradient(zone.x, zone.y, r * 0.1, zone.x, zone.y, r);
+            grad.addColorStop(0, `rgba(99, 102, 241, ${0.14 * fadeAlpha})`);
+            grad.addColorStop(0.65, `rgba(56, 189, 248, ${0.22 * fadeAlpha})`);
+            grad.addColorStop(1, `rgba(14, 165, 233, ${0.06 * fadeAlpha})`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(zone.x, zone.y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating dashed outer stasis ring
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.translate(zone.x, zone.y);
+            ctx.rotate(gameTime * 0.02);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.globalAlpha = 0.78 * fadeAlpha;
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Counter-rotating inner purple temporal ring
+            ctx.rotate(-gameTime * 0.05);
+            ctx.strokeStyle = '#c084fc';
+            ctx.globalAlpha = 0.55 * fadeAlpha;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 10]);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.restore();
+            continue;
+        }
+
         const pulse = 1 + Math.sin(gameTime * 0.25) * 0.08;
         const currentRadius = zone.radius * pulse;
         const progress = Math.max(0, Math.min(1, 1 - zone.life));
@@ -621,24 +665,190 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.fill();
             break;
         }
-        case 'ENEMY_SNIPER':
-            drawGlow(ctx, '#f43f5e', cx, cy, b.width * 1.6, 0.78);
-            drawCachedSprite(ctx, cache, 'BULLET_SNIPER', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(cx - 1, b.pos.y + 2, 2, Math.max(4, b.height - 4));
+        case 'ENEMY_SNIPER': {
+            const angle = Math.atan2(b.velocity, b.vx);
+            const len = Math.max(26, b.height);
+            const trailLen = 52;
+            drawGlow(ctx, '#f43f5e', cx, cy, len * 1.1, 0.85);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.globalCompositeOperation = 'lighter';
+            // Long glowing sniper tracer trail behind projectile
+            const grad = ctx.createLinearGradient(-trailLen, 0, len * 0.5, 0);
+            grad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+            grad.addColorStop(0.55, 'rgba(244, 63, 94, 0.85)');
+            grad.addColorStop(1, '#ffffff');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = Math.max(5, b.width * 0.85);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-trailLen, 0);
+            ctx.lineTo(len * 0.45, 0);
+            ctx.stroke();
+            // White-hot core needle
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-len * 0.55, 0);
+            ctx.lineTo(len * 0.5, 0);
+            ctx.stroke();
+            ctx.restore();
             break;
+        }
         case 'ENEMY_DESTRUCTIBLE':
             drawGlow(ctx, '#f97316', cx, cy, b.width * 1.4, 0.68);
             drawCachedSprite(ctx, cache, 'BULLET_DESTRUCTIBLE', b.pos.x, b.pos.y, b.width, b.height);
             ctx.fillStyle = '#ffffff';
             ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
             break;
-        case 'ENEMY_GALAXY':
-            drawGlow(ctx, '#0ea5e9', cx, cy, b.width * 1.45, 0.72);
-            drawCachedSprite(ctx, cache, 'BULLET_GALAXY', b.pos.x, b.pos.y, b.width, b.height);
+        case 'ENEMY_GALAXY': {
+            const r = Math.max(6, b.width * 0.5);
+            const rot = b.rotation ?? gameTime * 0.11;
+            drawGlow(ctx, '#6366f1', cx, cy, r * 2.5, 0.55);
+            drawGlow(ctx, '#38bdf8', cx, cy, r * 1.5, 0.72);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+
+            // Soft galactic nebula disc
+            ctx.globalAlpha = 0.32;
+            ctx.fillStyle = '#4f46e5';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3 luminous spiral arms with starlight knots
+            ctx.globalCompositeOperation = 'lighter';
+            for (let arm = 0; arm < 3; arm++) {
+                const armAngle = (arm * Math.PI * 2) / 3;
+                ctx.save();
+                ctx.rotate(armAngle);
+
+                ctx.strokeStyle = arm === 0 ? '#38bdf8' : arm === 1 ? '#a78bfa' : '#e879f9';
+                ctx.lineWidth = Math.max(1.6, r * 0.18);
+                ctx.lineCap = 'round';
+                ctx.globalAlpha = 0.9;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(
+                    r * 0.38, -r * 0.12,
+                    r * 0.78, r * 0.25,
+                    r * 0.95, r * 0.62
+                );
+                ctx.stroke();
+
+                // Secondary inner star dust accent
+                ctx.fillStyle = '#f0f9ff';
+                ctx.globalAlpha = 0.85;
+                ctx.beginPath();
+                ctx.arc(r * 0.52, r * 0.10, Math.max(1.1, r * 0.09), 0, Math.PI * 2);
+                ctx.arc(r * 0.82, r * 0.44, Math.max(0.9, r * 0.07), 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Bright readable galactic core
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(2.6, r * 0.34), 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(1.8, r * 0.20), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
             break;
+        }
+        case 'ENEMY_WAVE': {
+            const rx = Math.max(4, b.width * 0.5);
+            const ry = Math.max(5, b.height * 0.5);
+            const pulse = 0.85 + Math.sin(gameTime * 0.35 + (b.wavePhase ?? 0)) * 0.15;
+            drawGlow(ctx, '#2dd4bf', cx, cy, Math.max(rx, ry) * 2.4 * pulse, 0.7);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#14b8a6';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#99f6e4';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(2, rx * 0.42), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_BOOMERANG': {
+            const r = Math.max(6, Math.max(b.width, b.height) * 0.52);
+            const rot = b.rotation ?? gameTime * 0.24;
+            drawGlow(ctx, '#f59e0b', cx, cy, r * 2.1, 0.68);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = Math.max(2.6, r * 0.32);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.68, Math.PI * 0.68);
+            ctx.stroke();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = Math.max(1.3, r * 0.14);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.55, Math.PI * 0.55);
+            ctx.stroke();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_PLASMA_RING': {
+            const rx = Math.max(7, b.width * 0.5);
+            const ry = Math.max(4, b.height * 0.5);
+            const pulse = 0.85 + Math.sin(gameTime * 0.35) * 0.15;
+            drawGlow(ctx, '#fb7185', cx, cy, rx * 1.9, 0.62 * pulse);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#fecdd3';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_STASIS': {
+            const r = Math.max(7, b.width * 0.5);
+            const rot = b.rotation ?? gameTime * 0.14;
+            drawGlow(ctx, '#38bdf8', cx, cy, r * 2.4, 0.75);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 1.15, r * 0.55, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(3, r * 0.48), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            break;
+        }
         case 'ENEMY_POD': {
             const podWarning = b.lifeTime !== undefined && b.lifeTime <= 20;
             const podPulse = podWarning ? 1.45 + Math.sin(gameTime * 0.9) * 0.35 : 1.1;
@@ -718,26 +928,26 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
         ctx.restore();
     }
 
-    // Ship Sprite Render + 2.5D Banking Animation, Wingtip Contrails & Differential Thrusters
+    // Ship Sprite Render + Vertical 2.5D Roll (no yaw tilt), Wingtip Contrails & Differential Thrusters
     ctx.save();
     const hoverBob = Math.sin(gameTime * 0.08) * 1.1;
     ctx.translate(cx, cy + hoverBob);
     drawGlow(ctx, player.color, 0, 0, Math.max(player.width, player.height) * 0.72, 0.42);
 
-    // Lean rotation angle (-15 deg to +15 deg) + 2.5D perspective banking compression
-    const leanAngle = (player.lean / 2) * (Math.PI / 12);
-    const bankScaleX = 1 - Math.min(1, Math.abs(player.lean) / 2) * 0.13;
-    ctx.rotate(leanAngle);
-    ctx.scale(bankScaleX, 1);
+    // Pure longitudinal roll (ship stays strictly vertical, 0° yaw rotation)
+    const rollNorm = Math.max(-1, Math.min(1, player.lean / 2));
+    const rollAbs = Math.abs(rollNorm);
+    const rollScaleX = 1 - rollAbs * 0.28;
+    ctx.scale(rollScaleX, 1);
 
     const thrusterColor = getShipThrusterColor(player.shipId);
     const prevOp = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
 
-    // Wingtip contrail streaks when banking sharply
-    if (Math.abs(player.lean) > 0.35) {
-        const contrailAlpha = Math.min(0.55, (Math.abs(player.lean) - 0.3) * 0.32);
-        const trailLen = 14 + Math.abs(player.lean) * 10;
+    // Vertical wingtip contrail streaks when rolling sharply
+    if (rollAbs > 0.18) {
+        const contrailAlpha = Math.min(0.55, (rollAbs - 0.15) * 0.6);
+        const trailLen = 14 + rollAbs * 20;
         const wingX = player.width * 0.44;
         const wingY = player.height * 0.26;
         ctx.strokeStyle = thrusterColor;
@@ -746,9 +956,9 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
         ctx.globalAlpha = contrailAlpha;
         ctx.beginPath();
         ctx.moveTo(-wingX, wingY);
-        ctx.lineTo(-wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.lineTo(-wingX, wingY + trailLen);
         ctx.moveTo(wingX, wingY);
-        ctx.lineTo(wingX - player.lean * 2.5, wingY + trailLen);
+        ctx.lineTo(wingX, wingY + trailLen);
         ctx.stroke();
     }
 
@@ -810,7 +1020,28 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
 
         drawCachedSprite(ctx, cache, spriteKey, -player.width / 2, -player.height / 2, player.width, player.height);
     }
-    
+
+    // Subtle specular wing highlight on the raised wing during roll for 3D depth
+    if (rollAbs > 0.12) {
+        const raisedSide = rollNorm > 0 ? -1 : 1; // rolling right raises left wing
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = rollAbs * 0.22;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.ellipse(
+            raisedSide * player.width * 0.18,
+            0,
+            player.width * 0.16,
+            player.height * 0.32,
+            0,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = prevOp;
+    }
+
     ctx.restore();
 };
 
@@ -1303,7 +1534,11 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         else if (p.type === PowerUpType.SIDEWINDER) spriteKey = 'POWERUP_SIDEWINDER';
         else if (p.type === PowerUpType.REPAIR_KIT) spriteKey = 'POWERUP_REPAIR';
 
-        drawCachedSprite(ctx, cache, spriteKey, -17, -17, 34, 34);
+        const drawSize = Math.round(Math.max(46, p.width * 1.25));
+        const halfDraw = drawSize / 2;
+        const glowPulse = 1 + Math.sin(gameTime * 0.16) * 0.12;
+        drawGlow(ctx, p.color || '#38bdf8', 0, 0, drawSize * 0.85 * glowPulse, 0.45);
+        drawCachedSprite(ctx, cache, spriteKey, -halfDraw, -halfDraw, drawSize, drawSize);
         ctx.restore();
     }
 };

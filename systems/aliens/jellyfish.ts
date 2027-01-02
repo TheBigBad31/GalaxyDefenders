@@ -11,6 +11,8 @@ import { nextEntityId } from '../../utils/id';
 import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
 export class JellyfishAlien extends AlienEntity {
+    private shotIndex = 0;
+
     constructor(props: Alien) {
         super(props);
         if (this.fireCooldown === undefined) {
@@ -39,20 +41,39 @@ export class JellyfishAlien extends AlienEntity {
         this.fireCooldown = (this.fireCooldown ?? 165) - 1;
         if (this.fireCooldown <= 0) {
             this.fireCooldown = Math.round(165 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
-            ctx.bullets.push({
-                id: nextEntityId(),
-                pos: { x: this.pos.x + this.width / 2 - 7, y: this.pos.y + this.height },
-                width: 14,
-                height: 14,
-                color: '#a855f7',
-                active: true,
-                velocity: 2.0 * getEnemyBulletSpeedMultiplier(ctx.currentLevel),
-                vx: 0,
-                isEnemy: true,
-                variant: 'ENEMY_POD',
-                lifeTime: 85,
-                damage: 12
-            });
+            const fireStasis = this.shotIndex % 2 === 1;
+            this.shotIndex++;
+            if (fireStasis) {
+                ctx.bullets.push({
+                    id: nextEntityId(),
+                    pos: { x: this.pos.x + this.width / 2 - 8, y: this.pos.y + this.height },
+                    width: 16,
+                    height: 16,
+                    color: '#38bdf8',
+                    active: true,
+                    velocity: 2.3 * getEnemyBulletSpeedMultiplier(ctx.currentLevel),
+                    vx: 0,
+                    isEnemy: true,
+                    variant: 'ENEMY_STASIS',
+                    lifeTime: 75,
+                    damage: 10
+                });
+            } else {
+                ctx.bullets.push({
+                    id: nextEntityId(),
+                    pos: { x: this.pos.x + this.width / 2 - 7, y: this.pos.y + this.height },
+                    width: 14,
+                    height: 14,
+                    color: '#a855f7',
+                    active: true,
+                    velocity: 2.0 * getEnemyBulletSpeedMultiplier(ctx.currentLevel),
+                    vx: 0,
+                    isEnemy: true,
+                    variant: 'ENEMY_POD',
+                    lifeTime: 85,
+                    damage: 12
+                });
+            }
         }
     }
 }

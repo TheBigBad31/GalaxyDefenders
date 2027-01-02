@@ -156,6 +156,7 @@ export class GameEngine {
         this.bulletUpdateCtx = {
             bullet: null as any,
             bullets: this.bullets,
+            blastZones: this.blastZones,
             gameTime: 0,
             particles: this.particles,
             playSound,
@@ -660,10 +661,30 @@ export class GameEngine {
         }
     }
 
+    private getStasisSlowMultiplier(cx: number, cy: number): number {
+        const zones = this.blastZones;
+        let mult = 1.0;
+        for (let i = 0; i < zones.length; i++) {
+            const z = zones[i];
+            if (z.kind !== 'STASIS' || z.life <= 0) continue;
+            const dx = cx - z.x;
+            const dy = cy - z.y;
+            if (dx * dx + dy * dy <= z.radius * z.radius) {
+                const factor = z.slowFactor ?? 0.38;
+                if (factor < mult) mult = factor;
+            }
+        }
+        return mult;
+    }
+
     private updatePlayer(input: InputState) {
         const player = this.player;
-        player.pos.x += input.dx * PLAYER_BALANCE.SPEED * (player.velocity || 1.0);
-        player.pos.y += input.dy * PLAYER_BALANCE.SPEED * (player.velocity || 1.0);
+        const playerStasis = this.getStasisSlowMultiplier(
+            player.pos.x + player.width * 0.5,
+            player.pos.y + player.height * 0.5
+        );
+        player.pos.x += input.dx * PLAYER_BALANCE.SPEED * (player.velocity || 1.0) * playerStasis;
+        player.pos.y += input.dy * PLAYER_BALANCE.SPEED * (player.velocity || 1.0) * playerStasis;
         player.pos.x = Math.max(0, Math.min(CANVAS_WIDTH - player.width, player.pos.x));
         player.pos.y = Math.max(0, Math.min(CANVAS_HEIGHT - player.height, player.pos.y));
 
@@ -1125,7 +1146,25 @@ export class GameEngine {
                     continue;
                 }
             }
+            const alienStasis = this.getStasisSlowMultiplier(
+                alien.pos.x + alien.width * 0.5,
+                alien.pos.y + alien.height * 0.5
+            );
+            const prevX = alien.pos.x;
+            const prevY = alien.pos.y;
+            const origSpeedScale = alien.pathState?.speedScale;
+            if (alienStasis < 1 && alien.pathState) {
+                alien.pathState.speedScale = (origSpeedScale ?? 1) * alienStasis;
+            }
             updateAlien(alien, aCtx);
+            if (alienStasis < 1) {
+                if (alien.pathState) {
+                    alien.pathState.speedScale = origSpeedScale;
+                } else {
+                    alien.pos.x = prevX + (alien.pos.x - prevX) * alienStasis;
+                    alien.pos.y = prevY + (alien.pos.y - prevY) * alienStasis;
+                }
+            }
             const isBoss = isSupremeBoss(alien.type) || this.isActiveStageBoss(alien);
             if (!isBoss) {
                 if (alien.pathState) {
@@ -1148,6 +1187,7 @@ export class GameEngine {
         // Bullets (reused context + indexed loop: zero per-bullet allocation)
         const bCtx = this.bulletUpdateCtx;
         bCtx.bullets = this.bullets;
+        bCtx.blastZones = this.blastZones;
         bCtx.gameTime = this.gameTime;
         bCtx.particles = this.particles;
         bCtx.player = this.player;
@@ -1155,8 +1195,18 @@ export class GameEngine {
 
         const bullets = this.bullets;
         for (let i = 0; i < bullets.length; i++) {
-            bCtx.bullet = bullets[i];
+            const b = bullets[i];
+            const bStasis = (b.variant !== 'UFO_BEAM' && b.variant !== 'ENEMY_STASIS')
+                ? this.getStasisSlowMultiplier(b.pos.x + b.width * 0.5, b.pos.y + b.height * 0.5)
+                : 1.0;
+            const prevBx = b.pos.x;
+            const prevBy = b.pos.y;
+            bCtx.bullet = b;
             updateBullet(bCtx);
+            if (bStasis < 1 && b.active) {
+                b.pos.x = prevBx + (b.pos.x - prevBx) * bStasis;
+                b.pos.y = prevBy + (b.pos.y - prevBy) * bStasis;
+            }
         }
 
         // Particles

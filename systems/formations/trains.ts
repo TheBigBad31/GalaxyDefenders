@@ -24,8 +24,8 @@ const pickType = (pool: AlienType[] | undefined, unitType: AlienType | undefined
 };
 
 const speedScaleFor = (level: number): number => {
-    // Keep trajectories readable while scaling smoothly with sector level
-    return Math.min(1.35, 0.92 + (getEnemySpeedMultiplier(level) - 1) * 0.55);
+    // Keep trajectories readable and destructible while scaling smoothly with sector level
+    return Math.min(0.95, 0.62 + (getEnemySpeedMultiplier(level) - 1) * 0.42);
 };
 
 // (1) COBRA S-CURVE: Sinueuse double courbe en S traversant l'arène puis sortie bas-opposé
@@ -33,7 +33,7 @@ export const spawnCobraSCurve = (level: number, opts: TrainPatternOptions = {}):
     const count = opts.count ?? 6;
     const side = opts.side ?? 1; // 1 = start top-left, -1 = mirrored top-right
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 12;
+    const stagger = opts.stagger ?? 16;
     const wave = opts.wave ?? 1;
     const squadId = `cobra-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -92,7 +92,7 @@ export const spawnCobraSCurve = (level: number, opts: TrainPatternOptions = {}):
 export const spawnDoubleHelix = (level: number, opts: TrainPatternOptions = {}): Alien[] => {
     const perStrand = Math.max(3, Math.floor((opts.count ?? 8) / 2));
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 14;
+    const stagger = opts.stagger ?? 18;
     const wave = opts.wave ?? 1;
     const squadId = `helix-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -171,7 +171,7 @@ export const spawnUTurnDive = (level: number, opts: TrainPatternOptions = {}): A
     const count = opts.count ?? 5;
     const side = opts.side ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 12;
+    const stagger = opts.stagger ?? 16;
     const wave = opts.wave ?? 1;
     const squadId = `uturn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -235,7 +235,7 @@ export const spawnImmelmannLoop = (level: number, opts: TrainPatternOptions = {}
     const count = opts.count ?? 5;
     const side = opts.side ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 13;
+    const stagger = opts.stagger ?? 17;
     const wave = opts.wave ?? 1;
     const squadId = `loop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -298,7 +298,7 @@ export const spawnImmelmannLoop = (level: number, opts: TrainPatternOptions = {}
 export const spawnSideScissor = (level: number, opts: TrainPatternOptions = {}): Alien[] => {
     const perSide = Math.max(2, Math.floor((opts.count ?? 6) / 2));
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 13;
+    const stagger = opts.stagger ?? 17;
     const wave = opts.wave ?? 1;
     const squadId = `scissor-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -309,7 +309,7 @@ export const spawnSideScissor = (level: number, opts: TrainPatternOptions = {}):
             p1: { x: 240, y: 170 },
             p2: { x: 420, y: 360 },
             p3: { x: 560, y: 460 },
-            duration: 85
+            duration: 110
         }
     ];
     const leftExit: CubicBezierSegment[] = [
@@ -318,7 +318,7 @@ export const spawnSideScissor = (level: number, opts: TrainPatternOptions = {}):
             p1: { x: 700, y: 550 },
             p2: { x: 880, y: 530 },
             p3: { x: CANVAS_WIDTH + 110, y: 460 },
-            duration: 70,
+            duration: 95,
             easing: 'easeIn'
         }
     ];
@@ -370,7 +370,7 @@ export const spawnLowSweep = (level: number, opts: TrainPatternOptions = {}): Al
     const count = opts.count ?? 6;
     const side = opts.side ?? 1;
     const baseDelay = opts.baseDelay ?? 0;
-    const stagger = opts.stagger ?? 11;
+    const stagger = opts.stagger ?? 15;
     const wave = opts.wave ?? 1;
     const squadId = `lowsweep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
@@ -381,7 +381,7 @@ export const spawnLowSweep = (level: number, opts: TrainPatternOptions = {}): Al
             p1: { x: 90, y: 310 },
             p2: { x: 200, y: 620 },
             p3: { x: 500, y: 630 },
-            duration: 95,
+            duration: 110,
             easing: 'linear'
         }
     ];
@@ -391,7 +391,7 @@ export const spawnLowSweep = (level: number, opts: TrainPatternOptions = {}): Al
             p1: { x: 800, y: 630 },
             p2: { x: 920, y: 380 },
             p3: { x: CANVAS_WIDTH + 110, y: 140 },
-            duration: 90,
+            duration: 105,
             easing: 'easeIn'
         }
     ];

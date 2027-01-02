@@ -146,7 +146,7 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
             const hadVelocity = new Set<string>();
             const hadHeading = new Set<string>();
 
-            const maxFrames = 720;
+            const maxFrames = 1200;
             for (let f = 0; f < maxFrames; f++) {
                 ctx.gameTime = f;
                 let anyActive = false;
@@ -192,7 +192,7 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
 
         const ctx = makeCtx(squad);
         // Run until ENTER completes and ACTION begins
-        for (let f = 0; f < 100; f++) {
+        for (let f = 0; f < 160; f++) {
             ctx.gameTime = f;
             for (const a of squad) if (a.active) updateAlien(a, ctx);
             if (leader.pathState?.phase === 'ACTION') break;
@@ -216,7 +216,7 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         const [anchor] = spawnCentralAnchor(2, { holdDuration: 210 });
         const ctx = makeCtx([anchor]);
         let actionFrames = 0;
-        for (let f = 0; f < 500 && anchor.active; f++) {
+        for (let f = 0; f < 600 && anchor.active; f++) {
             ctx.gameTime = f;
             updateAlien(anchor, ctx);
             if (anchor.pathState?.phase === 'ACTION') actionFrames++;
@@ -233,7 +233,7 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         expect(snipers[0].entryTelegraph?.timer).toBeGreaterThan(0);
 
         const ctx = makeCtx(snipers);
-        for (let f = 0; f < 500; f++) {
+        for (let f = 0; f < 650; f++) {
             ctx.gameTime = f;
             for (const s of snipers) if (s.active) updateAlien(s, ctx);
         }
@@ -250,7 +250,7 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         const cy = 240;
         const quadrants = new Set<string>();
 
-        for (let f = 0; f < 450 && elite.active; f++) {
+        for (let f = 0; f < 650 && elite.active; f++) {
             ctx.gameTime = f;
             updateAlien(elite, ctx);
             if (elite.pathState?.phase === 'ACTION') {

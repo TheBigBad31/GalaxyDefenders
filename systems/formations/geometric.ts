@@ -27,7 +27,7 @@ export interface GeometricPatternOptions {
 }
 
 const speedScaleFor = (level: number): number =>
-    Math.min(1.3, 0.92 + (getEnemySpeedMultiplier(level) - 1) * 0.5);
+    Math.min(0.95, 0.62 + (getEnemySpeedMultiplier(level) - 1) * 0.4);
 
 // (7) FLÈCHE RAIDEN + SPLIT (Delta Dive): V cohésif jusqu'à mi-écran puis split latéral des ailiers
 export const spawnDeltaDive = (level: number, opts: GeometricPatternOptions = {}): Alien[] => {
@@ -43,16 +43,25 @@ export const spawnDeltaDive = (level: number, opts: GeometricPatternOptions = {}
     const splitY = 390;
     const squad: Alien[] = [];
 
-    // Leader plunges straight through center
-    const leaderEnter = [makeLineSegment({ x: centerX, y: -70 }, { x: centerX, y: splitY }, 95, 'easeOut')];
-    const leaderExit = [makeLineSegment({ x: centerX, y: splitY }, { x: centerX, y: CANVAS_HEIGHT + 120 }, 95, 'easeIn')];
+    // Leader plunges straight through center with brief hold before exit
+    const leaderEnter = [makeLineSegment({ x: centerX, y: -70 }, { x: centerX, y: splitY }, 105, 'easeOut')];
+    const leaderExit = [makeLineSegment({ x: centerX, y: splitY }, { x: centerX, y: CANVAS_HEIGHT + 120 }, 100, 'easeIn')];
     squad.push(createPathAlien(
         leaderType,
         createPathState({
             patternId: 'DELTA_DIVE',
             delay: baseDelay,
             enterSegments: leaderEnter,
+            action: {
+                kind: 'HOLD',
+                duration: 75,
+                anchorX: centerX,
+                anchorY: splitY,
+                swayAmpX: 12,
+                swayFreq: 0.04
+            },
             exitSegments: leaderExit,
+            dynamicExitStart: true,
             fireMode: 'FAN_3',
             speedScale
         }),
@@ -62,7 +71,7 @@ export const spawnDeltaDive = (level: number, opts: GeometricPatternOptions = {}
         { fireCooldown: 55 }
     ));
 
-    // 4 wingmen in V formation, splitting sharply outward left/right at splitY
+    // 4 wingmen in V formation, holding briefly then splitting outward left/right at splitY
     for (let rank = 1; rank <= 2; rank++) {
         const dx = rank * 86;
         const dy = -rank * 68;
@@ -73,13 +82,13 @@ export const spawnDeltaDive = (level: number, opts: GeometricPatternOptions = {}
             const exitX = dir < 0 ? -110 : CANVAS_WIDTH + 110;
             const exitY = midY + 220;
 
-            const enter = [makeLineSegment({ x: sx, y: sy }, { x: sx, y: midY }, 95, 'easeOut')];
+            const enter = [makeLineSegment({ x: sx, y: sy }, { x: sx, y: midY }, 105, 'easeOut')];
             const exit = [
                 makeQuadSegment(
                     { x: sx, y: midY },
                     { x: sx + dir * 240, y: midY + 40 },
                     { x: exitX, y: exitY },
-                    85,
+                    100,
                     'easeIn'
                 )
             ];
@@ -89,7 +98,16 @@ export const spawnDeltaDive = (level: number, opts: GeometricPatternOptions = {}
                     patternId: 'DELTA_DIVE',
                     delay: baseDelay,
                     enterSegments: enter,
+                    action: {
+                        kind: 'HOLD',
+                        duration: 75,
+                        anchorX: sx,
+                        anchorY: midY,
+                        swayAmpX: 12,
+                        swayFreq: 0.04
+                    },
                     exitSegments: exit,
+                    dynamicExitStart: true,
                     fireMode: 'AIMED',
                     speedScale
                 }),
@@ -188,7 +206,7 @@ export const spawnPincerClamp = (level: number, opts: GeometricPatternOptions = 
             p1: { x: 90, y: 210 },
             p2: { x: 340, y: 310 },
             p3: { x: 465, y: 410 },
-            duration: 90
+            duration: 105
         }
     ];
     const leftExit: CubicBezierSegment[] = [
@@ -197,7 +215,7 @@ export const spawnPincerClamp = (level: number, opts: GeometricPatternOptions = 
             p1: { x: 600, y: 515 },
             p2: { x: 760, y: 650 },
             p3: { x: 920, y: CANVAS_HEIGHT + 110 },
-            duration: 85,
+            duration: 100,
             easing: 'easeIn'
         }
     ];
@@ -207,7 +225,7 @@ export const spawnPincerClamp = (level: number, opts: GeometricPatternOptions = 
     const squad: Alien[] = [];
     for (let i = 0; i < perSide; i++) {
         const type = pool[i % pool.length];
-        const delay = baseDelay + i * 14;
+        const delay = baseDelay + i * 18;
 
         squad.push(createPathAlien(
             type,
@@ -215,7 +233,16 @@ export const spawnPincerClamp = (level: number, opts: GeometricPatternOptions = 
                 patternId: 'PINCER_CLAMP',
                 delay,
                 enterSegments: leftEnter,
+                action: {
+                    kind: 'HOLD',
+                    duration: 50,
+                    anchorX: 465,
+                    anchorY: 410,
+                    swayAmpX: 10,
+                    swayFreq: 0.04
+                },
                 exitSegments: leftExit,
+                dynamicExitStart: true,
                 fireMode: 'AIMED',
                 speedScale
             }),
@@ -231,7 +258,16 @@ export const spawnPincerClamp = (level: number, opts: GeometricPatternOptions = 
                 patternId: 'PINCER_CLAMP',
                 delay: delay + 4,
                 enterSegments: rightEnter,
+                action: {
+                    kind: 'HOLD',
+                    duration: 50,
+                    anchorX: CANVAS_WIDTH - 465,
+                    anchorY: 410,
+                    swayAmpX: 10,
+                    swayFreq: 0.04
+                },
                 exitSegments: rightExit,
+                dynamicExitStart: true,
                 fireMode: 'AIMED',
                 speedScale
             }),
@@ -261,14 +297,14 @@ export const spawnEchelonCascade = (level: number, opts: GeometricPatternOptions
         const midX = side === 1 ? startX + 260 : startX - 260;
         const endX = side === 1 ? startX + 520 : startX - 520;
 
-        const enter = [makeLineSegment({ x: startX, y: -70 }, { x: midX, y: 400 }, 95)];
-        const exit = [makeLineSegment({ x: midX, y: 400 }, { x: endX, y: CANVAS_HEIGHT + 110 }, 95, 'easeIn')];
+        const enter = [makeLineSegment({ x: startX, y: -70 }, { x: midX, y: 400 }, 105)];
+        const exit = [makeLineSegment({ x: midX, y: 400 }, { x: endX, y: CANVAS_HEIGHT + 110 }, 105, 'easeIn')];
 
         squad.push(createPathAlien(
             type,
             createPathState({
                 patternId: 'ECHELON_CASCADE',
-                delay: baseDelay + i * 12,
+                delay: baseDelay + i * 16,
                 enterSegments: enter,
                 exitSegments: exit,
                 fireMode: i % 2 === 0 ? 'CROSS' : 'DEFAULT',
@@ -289,7 +325,7 @@ export const spawnDiamondEscort = (level: number, opts: GeometricPatternOptions 
     const baseDelay = opts.baseDelay ?? 0;
     const centerX = opts.centerX ?? CANVAS_WIDTH * 0.5;
     const holdY = 230;
-    const holdDuration = 170; // ~2.8s bounded ACTION
+    const holdDuration = 320; // ~5.3s bounded ACTION
     const squadId = `diamond-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const speedScale = speedScaleFor(level);
 
@@ -404,18 +440,18 @@ export const spawnAlternatingStreams = (level: number, opts: GeometricPatternOpt
                 p1: { x: laneX + sway, y: 180 },
                 p2: { x: laneX - sway, y: 360 },
                 p3: { x: laneX, y: 480 },
-                duration: 105
+                duration: 115
             }
         ];
         const exit: CubicBezierSegment[] = [
-            makeLineSegment({ x: laneX, y: 480 }, { x: laneX, y: CANVAS_HEIGHT + 110 }, 75, 'easeIn')
+            makeLineSegment({ x: laneX, y: 480 }, { x: laneX, y: CANVAS_HEIGHT + 110 }, 90, 'easeIn')
         ];
 
         squad.push(createPathAlien(
             type,
             createPathState({
                 patternId: 'ALTERNATING_STREAMS',
-                delay: baseDelay + i * 11,
+                delay: baseDelay + i * 15,
                 enterSegments: enter,
                 exitSegments: exit,
                 fireMode: i % 3 === 1 ? 'AIMED' : 'DEFAULT',

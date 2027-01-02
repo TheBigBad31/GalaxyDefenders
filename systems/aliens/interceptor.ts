@@ -16,6 +16,7 @@ const LEAD_FRAMES = 21; // 0.35s at 60fps
 
 export class InterceptorAlien extends AlienEntity {
     private lastPlayerX: number | null = null;
+    private shotIndex = 0;
 
     constructor(props: Alien) {
         super(props);
@@ -64,20 +65,44 @@ export class InterceptorAlien extends AlienEntity {
                 const angle = Math.atan2(pCy - originY, predictedX - originX);
                 const speed = 4.6 * getEnemyBulletSpeedMultiplier(currentLevel);
 
-                bullets.push({
-                    id: nextEntityId(),
-                    pos: { x: originX - 3, y: originY },
-                    width: 6,
-                    height: 14,
-                    color: COLORS.enemyBulletFast,
-                    active: true,
-                    vx: Math.cos(angle) * speed,
-                    velocity: Math.sin(angle) * speed,
-                    isEnemy: true,
-                    bulletType: 'FAST',
-                    variant: 'ENEMY_FAST',
-                    damage: 12
-                });
+                const useBoomerang = this.shotIndex % 2 === 1;
+                this.shotIndex++;
+
+                if (useBoomerang) {
+                    const curveSign = predictedX >= originX ? 1 : -1;
+                    const boomSpeed = 3.4 * getEnemyBulletSpeedMultiplier(currentLevel);
+                    bullets.push({
+                        id: nextEntityId(),
+                        pos: { x: originX - 7, y: originY },
+                        width: 14,
+                        height: 14,
+                        color: COLORS.enemyBulletBoomerang,
+                        active: true,
+                        vx: Math.cos(angle) * boomSpeed - curveSign * 0.9,
+                        velocity: Math.sin(angle) * boomSpeed,
+                        isEnemy: true,
+                        bulletType: 'FAST',
+                        variant: 'ENEMY_BOOMERANG',
+                        damage: 14,
+                        curveAccelX: curveSign * 0.03,
+                        curveAccelY: 0.012
+                    });
+                } else {
+                    bullets.push({
+                        id: nextEntityId(),
+                        pos: { x: originX - 3, y: originY },
+                        width: 6,
+                        height: 14,
+                        color: COLORS.enemyBulletFast,
+                        active: true,
+                        vx: Math.cos(angle) * speed,
+                        velocity: Math.sin(angle) * speed,
+                        isEnemy: true,
+                        bulletType: 'FAST',
+                        variant: 'ENEMY_FAST',
+                        damage: 12
+                    });
+                }
                 playSound('SHOOT');
                 this.fireCooldown = Math.round(110 * getEnemyFireCooldownMultiplier(currentLevel));
             }

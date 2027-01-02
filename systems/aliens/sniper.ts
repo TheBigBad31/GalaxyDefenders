@@ -18,6 +18,8 @@ export class SniperAlien extends AlienEntity {
         super(props);
         if (!this.sniperPhase) {
             this.sniperPhase = 'AIMING';
+        }
+        if (this.sniperTimer === undefined) {
             this.sniperTimer = SNIPER_AIM_DURATION;
         }
     }
@@ -40,7 +42,14 @@ export class SniperAlien extends AlienEntity {
 
         if (!isAlienOnScreenForFire(this)) return;
 
-        // SNIPER STATE MACHINE (Aim 110f -> Lock 40f -> Cooldown 170f * cdMult)
+        // SNIPER STATE MACHINE (Aim 75f -> Lock 28f -> Fire -> Cooldown 135f * cdMult)
+        if (!this.sniperPhase) {
+            this.sniperPhase = 'AIMING';
+        }
+        if (this.sniperTimer === undefined) {
+            this.sniperTimer = SNIPER_AIM_DURATION;
+        }
+
         if (this.sniperPhase === 'AIMING') {
             const centerX = this.pos.x + this.width / 2;
             const centerY = this.pos.y + this.height;
@@ -48,38 +57,39 @@ export class SniperAlien extends AlienEntity {
             const targetY = player.pos.y + player.height / 2;
             this.aimAngle = Math.atan2(targetY - centerY, targetX - centerX);
 
-            if (this.sniperTimer) this.sniperTimer--;
-            if (this.sniperTimer !== undefined && this.sniperTimer <= 0) {
+            this.sniperTimer = (this.sniperTimer ?? SNIPER_AIM_DURATION) - 1;
+            if (this.sniperTimer <= 0) {
                 this.sniperPhase = 'LOCKED';
                 this.sniperTimer = SNIPER_LOCK_DURATION;
                 playSound('SHIELD');
             }
         } else if (this.sniperPhase === 'LOCKED') {
-            if (this.sniperTimer) this.sniperTimer--;
-            if (this.sniperTimer !== undefined && this.sniperTimer <= 0) {
+            this.sniperTimer = (this.sniperTimer ?? SNIPER_LOCK_DURATION) - 1;
+            if (this.sniperTimer <= 0) {
                 this.sniperPhase = 'COOLDOWN';
                 this.sniperTimer = Math.round(SNIPER_COOLDOWN * getEnemyFireCooldownMultiplier(currentLevel));
 
                 const centerX = this.pos.x + this.width / 2;
                 const centerY = this.pos.y + this.height;
-                const speed = 11.0 * getEnemyBulletSpeedMultiplier(currentLevel);
-                const vx = Math.cos(this.aimAngle || 0) * speed;
-                const vy = Math.sin(this.aimAngle || 0) * speed;
+                const speed = 9.5 * getEnemyBulletSpeedMultiplier(currentLevel);
+                const angle = this.aimAngle ?? Math.PI * 0.5;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
 
                 bullets.push({
                     id: nextEntityId(),
-                    pos: { x: centerX - 2, y: centerY },
-                    width: 4, height: 16,
+                    pos: { x: centerX - 4, y: centerY - 4 },
+                    width: 8, height: 32,
                     color: COLORS.enemyBulletSniper,
                     active: true, velocity: vy, vx: vx, isEnemy: true,
                     bulletType: 'FAST', variant: 'ENEMY_SNIPER', damage: 25
                 });
-                createExplosion(centerX, centerY, COLORS.enemyBulletSniper, 'SMALL');
+                createExplosion(centerX, centerY, COLORS.enemyBulletSniper, 'MEDIUM');
                 playSound('SHOOT');
             }
         } else if (this.sniperPhase === 'COOLDOWN') {
-            if (this.sniperTimer) this.sniperTimer--;
-            if (this.sniperTimer !== undefined && this.sniperTimer <= 0) {
+            this.sniperTimer = (this.sniperTimer ?? SNIPER_COOLDOWN) - 1;
+            if (this.sniperTimer <= 0) {
                 this.sniperPhase = 'AIMING';
                 this.sniperTimer = SNIPER_AIM_DURATION;
             }

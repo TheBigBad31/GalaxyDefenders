@@ -63,9 +63,19 @@ export const getHitbox = (entity: any) => {
             };
         }
         if (entity.variant === 'ENEMY_GALAXY') {
-            // Reduced hitbox 10x10 centered (2px grace on 14x14 orb)
-            const w = Math.min(entity.width, 10);
-            const h = Math.min(entity.height, 10);
+            // Proportional fair-play hitbox (~72% of visual diameter: 10x10 on 14x14, scales cleanly as galaxy expands)
+            const w = Math.max(8, Math.floor(entity.width * 0.72));
+            const h = Math.max(8, Math.floor(entity.height * 0.72));
+            return {
+                x: entity.pos.x + (entity.width - w) / 2,
+                y: entity.pos.y + (entity.height - h) / 2,
+                width: w,
+                height: h
+            };
+        }
+        if (entity.variant === 'ENEMY_PLASMA_RING') {
+            const w = Math.max(8, Math.floor(entity.width * 0.78));
+            const h = Math.max(6, Math.floor(entity.height * 0.70));
             return {
                 x: entity.pos.x + (entity.width - w) / 2,
                 y: entity.pos.y + (entity.height - h) / 2,
