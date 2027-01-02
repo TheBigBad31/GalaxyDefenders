@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { Alien, AlienType, Bullet, MovementType, Player } from '../../types';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../constants';
 import {
+    COMBAT_ARENA_BOUNDS,
     applyEasing,
     evalCubicBezier,
     evalCubicBezierTangent,
@@ -106,33 +107,39 @@ describe('Parametric Path Engine (Bezier & State Machine)', () => {
         expect(applyEasing(0.25, 'easeOut')).toBeGreaterThan(0.25);
     });
 
-    it('removes infinite bounce from legacy StandardAlien movements (SINE, ZIGZAG, SWOOP, CROSS_SCREEN)', () => {
+    it('keeps legacy StandardAlien movements (SINE, ZIGZAG, SWOOP, CROSS_SCREEN) persistently active inside visible combat bounds until destroyed', () => {
         for (const mt of [MovementType.SINE, MovementType.ZIGZAG, MovementType.SWOOP, MovementType.CROSS_SCREEN]) {
             const alien = createAlien(AlienType.FIGHTER, 200, 100, 'legacy-check', 1, {
                 movementType: mt,
                 startX: 200,
-                baseY: 100,
+                baseY: 140,
                 vx: mt === MovementType.CROSS_SCREEN ? 5 : 0,
                 vy: 4.5
             }) as AlienEntity;
             const ctx = makeCtx([alien]);
-            for (let f = 0; f < 400 && alien.active; f++) {
+            for (let f = 0; f < 600; f++) {
                 ctx.gameTime = f;
                 updateAlien(alien, ctx);
             }
-            expect(alien.active).toBe(false);
+            expect(alien.active).toBe(true);
+            const cx = alien.pos.x + alien.width * 0.5;
+            const cy = alien.pos.y + alien.height * 0.5;
+            expect(cx).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minX);
+            expect(cx).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxX);
+            expect(cy).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minY);
+            expect(cy).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxY);
         }
     });
 });
 
-describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Bounce', () => {
+describe('20 Raiden Squadron Patterns — Choreographed Entry & Persistent Combat', () => {
     it('registers exactly 20 distinct squadron patterns', () => {
         expect(ALL_SQUADRON_PATTERN_IDS.length).toBe(20);
         expect(new Set(ALL_SQUADRON_PATTERN_IDS).size).toBe(20);
     });
 
     it.each(ALL_SQUADRON_PATTERN_IDS)(
-        'pattern %s spawns, enters the visible arena, updates vx/vy/headingAngle, and exits cleanly with active=false',
+        'pattern %s enters the arena, stays persistently active in ENGAGE within visible bounds, and only deactivates when destroyed',
         (patternId) => {
             const level = patternId === 'REAR_AMBUSH' || patternId === 'MINE_CURTAIN' ? 3 : 2;
             const squad = spawnSquadronPattern(patternId, level);
@@ -146,14 +153,13 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
             const hadVelocity = new Set<string>();
             const hadHeading = new Set<string>();
 
-            const maxFrames = 1200;
+            // Simulate 1400 frames (~23s): enough for all delays, entries, actions, and sustained ENGAGE combat
+            const maxFrames = 1400;
             for (let f = 0; f < maxFrames; f++) {
                 ctx.gameTime = f;
-                let anyActive = false;
                 for (let i = 0; i < squad.length; i++) {
                     const a = squad[i];
                     if (!a.active) continue;
-                    anyActive = true;
                     updateAlien(a, ctx);
 
                     const cx = a.pos.x + a.width * 0.5;
@@ -168,22 +174,34 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
                         hadHeading.add(a.id);
                     }
                 }
-                if (!anyActive) break;
             }
 
-            // Every initially spawned ship in the pattern must have entered screen, moved with heading, and exited cleanly
+            // Every initially spawned ship must have entered, moved with heading, stayed active in ENGAGE inside visible bounds
             for (const a of initialSquad) {
                 expect(a.pathState?.patternId).toBe(patternId);
                 expect(enteredArena.has(a.id)).toBe(true);
                 expect(hadVelocity.has(a.id)).toBe(true);
                 expect(hadHeading.has(a.id)).toBe(true);
+                expect(a.active).toBe(true);
+                expect(a.pathState?.phase).toBe('ENGAGE');
+
+                const cx = a.pos.x + a.width * 0.5;
+                const cy = a.pos.y + a.height * 0.5;
+                expect(cx).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minX);
+                expect(cx).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxX);
+                expect(cy).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minY);
+                expect(cy).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxY);
+
+                // Destroying the alien (hp <= 0) must cleanly deactivate it to DONE
+                a.hp = 0;
+                updateAlien(a, ctx);
                 expect(a.active).toBe(false);
                 expect(a.pathState?.phase).toBe('DONE');
             }
         }
     );
 
-    it('breaks Diamond Escort (#11) wingmen into EXIT immediately when leader is destroyed', () => {
+    it('breaks Diamond Escort (#11) wingmen into persistent agile ENGAGE patrol when leader is destroyed', () => {
         const squad = spawnDiamondEscort(2);
         const leader = squad.find(a => a.pathState?.escortRole === 'LEADER')!;
         const wings = squad.filter(a => a.pathState?.escortRole === 'WING');
@@ -203,16 +221,17 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         leader.hp = 0;
         leader.active = false;
 
-        // Next update must trigger immediate wingmen breakaway -> EXIT
+        // Next update must trigger immediate wingmen breakaway -> persistent ENGAGE (never disappearing)
         ctx.gameTime++;
         for (const w of wings) updateAlien(w, ctx);
         for (const w of wings) {
             expect(w.pathState?.hasBrokenAway).toBe(true);
-            expect(w.pathState?.phase).toBe('EXIT');
+            expect(w.pathState?.phase).toBe('ENGAGE');
+            expect(w.active).toBe(true);
         }
     });
 
-    it('holds Central Anchor (#13) for 3-4s then exits cleanly off-screen', () => {
+    it('holds Central Anchor (#13) during ACTION then stays persistently engaged in the arena', () => {
         const [anchor] = spawnCentralAnchor(2, { holdDuration: 210 });
         const ctx = makeCtx([anchor]);
         let actionFrames = 0;
@@ -223,10 +242,14 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         }
         expect(actionFrames).toBeGreaterThanOrEqual(180);
         expect(actionFrames).toBeLessThanOrEqual(240);
-        expect(anchor.active).toBe(false);
+        expect(anchor.active).toBe(true);
+        expect(anchor.pathState?.phase).toBe('ENGAGE');
+        const cy = anchor.pos.y + anchor.height * 0.5;
+        expect(cy).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minY);
+        expect(cy).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxY);
     });
 
-    it('retreats Sniper Battery (#16) upward after firing phase and provides top edge telegraph', () => {
+    it('keeps Sniper Battery (#16) persistently engaged in top combat band with top edge telegraph', () => {
         const snipers = spawnSniperBattery(2, { count: 2 });
         expect(snipers.length).toBe(2);
         expect(snipers[0].entryTelegraph?.edge).toBe('top');
@@ -238,12 +261,15 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
             for (const s of snipers) if (s.active) updateAlien(s, ctx);
         }
         for (const s of snipers) {
-            expect(s.active).toBe(false);
-            expect(s.pos.y).toBeLessThan(0); // retreated out the top
+            expect(s.active).toBe(true);
+            expect(s.pathState?.phase).toBe('ENGAGE');
+            const cy = s.pos.y + s.height * 0.5;
+            expect(cy).toBeGreaterThanOrEqual(COMBAT_ARENA_BOUNDS.minY);
+            expect(cy).toBeLessThanOrEqual(COMBAT_ARENA_BOUNDS.maxY);
         }
     });
 
-    it('orbits Danmaku Flower (#19) through all 4 quadrants before exiting cleanly', () => {
+    it('orbits Danmaku Flower (#19) continuously through all 4 quadrants without disappearing', () => {
         const [elite] = spawnDanmakuFlower(2);
         const ctx = makeCtx([elite]);
         const cx = CANVAS_WIDTH * 0.5;
@@ -253,14 +279,15 @@ describe('20 Raiden Squadron Patterns — Lifecycle, Bounds & Zero Infinite Boun
         for (let f = 0; f < 650 && elite.active; f++) {
             ctx.gameTime = f;
             updateAlien(elite, ctx);
-            if (elite.pathState?.phase === 'ACTION') {
+            if (elite.pathState?.phase === 'ACTION' || elite.pathState?.phase === 'ENGAGE') {
                 const ex = elite.pos.x + elite.width * 0.5;
                 const ey = elite.pos.y + elite.height * 0.5;
                 quadrants.add(`${ex >= cx ? 'R' : 'L'}${ey >= cy ? 'B' : 'T'}`);
             }
         }
         expect(quadrants.size).toBe(4);
-        expect(elite.active).toBe(false);
+        expect(elite.active).toBe(true);
+        expect(elite.pathState?.phase).toBe('ENGAGE');
     });
 
     it('provides bottom-left / bottom-right entryTelegraph metadata for Rear Ambush (#20) and restricts it to Sectors 2+', () => {

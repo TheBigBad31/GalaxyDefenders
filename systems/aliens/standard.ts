@@ -12,12 +12,14 @@ import {
     getEnemyFireCooldownMultiplier
 } from '../../constants';
 import { AlienEntity } from './entity';
-import { isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
+import { COMBAT_ARENA_BOUNDS, isAlienOnScreenForFire, stepAlienPath } from '../paths/runner';
 
-// Fallback movement for standalone/non-path StandardAliens (zero infinite vertical/lateral bounce)
+// Persistent fallback movement for standalone/non-path StandardAliens (stays in visible combat band until destroyed)
 const applyLegacyMovement = (alien: AlienEntity, gameTime: number) => {
-    const minX = 12;
-    const maxX = Math.max(minX, CANVAS_WIDTH - alien.width - 12);
+    const minX = COMBAT_ARENA_BOUNDS.minX;
+    const maxX = Math.max(minX, COMBAT_ARENA_BOUNDS.maxX - alien.width);
+    const minY = COMBAT_ARENA_BOUNDS.minY;
+    const maxY = Math.max(minY, COMBAT_ARENA_BOUNDS.maxY - alien.height);
 
     const prevX = alien.pos.x;
     const prevY = alien.pos.y;
@@ -25,40 +27,63 @@ const applyLegacyMovement = (alien: AlienEntity, gameTime: number) => {
 
     if (alien.movementType === MovementType.SINE) {
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t) * 105));
-        alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
+        if (alien.pos.y < maxY * 0.72) {
+            alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
+        } else {
+            alien.pos.y = Math.max(minY, Math.min(maxY, alien.pos.y + Math.sin(t * 0.8) * 1.1));
+        }
     } else if (alien.movementType === MovementType.ZIGZAG) {
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(t * 1.5) * 90));
-        alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
+        if (alien.pos.y < maxY * 0.72) {
+            alien.pos.y += Math.max(0.6, Math.abs(alien.vy));
+        } else {
+            alien.pos.y = Math.max(minY, Math.min(maxY, alien.pos.y + Math.cos(t * 1.1) * 1.2));
+        }
     } else if (alien.movementType === MovementType.SWOOP) {
         const swoopT = (gameTime + alien.timeOffset) * 0.030;
         const drift = alien.lockedVector?.x ?? 0;
         if (drift !== 0) {
             alien.startX = Math.max(minX + 60, Math.min(maxX - 60, alien.startX + drift));
+            if (alien.startX <= minX + 60 || alien.startX >= maxX - 60) {
+                if (alien.lockedVector) alien.lockedVector.x = -drift;
+            }
         }
         alien.pos.x = Math.max(minX, Math.min(maxX, alien.startX + Math.sin(swoopT) * 135));
-        alien.pos.y += Math.max(0.7, Math.abs(alien.vy)) + Math.cos(swoopT * 1.6) * 0.5;
+        if (alien.pos.y < maxY * 0.78) {
+            alien.pos.y += Math.max(0.7, Math.abs(alien.vy)) + Math.cos(swoopT * 1.6) * 0.5;
+        } else {
+            alien.pos.y = Math.max(minY, Math.min(maxY, alien.pos.y + Math.cos(swoopT * 1.4) * 1.3));
+        }
     } else if (alien.movementType === MovementType.STRAIGHT) {
-        if (alien.vx) {
-            alien.pos.x += alien.vx;
+        if (!alien.vx) alien.vx = 1.6;
+        alien.pos.x += alien.vx;
+        if (alien.pos.x < minX) {
+            alien.pos.x = minX;
+            alien.vx = Math.abs(alien.vx);
+        } else if (alien.pos.x > maxX) {
+            alien.pos.x = maxX;
+            alien.vx = -Math.abs(alien.vx);
         }
         alien.pos.y += alien.vy;
+        if (alien.pos.y > maxY) {
+            alien.pos.y = maxY;
+            alien.vy = -Math.abs(alien.vy || 0.8);
+        } else if (alien.pos.y < minY && alien.vy < 0) {
+            alien.pos.y = minY;
+            alien.vy = Math.abs(alien.vy || 0.8);
+        }
     } else {
-        alien.pos.y += alien.vy;
+        if (alien.pos.y < maxY * 0.7) {
+            alien.pos.y += Math.max(0.5, Math.abs(alien.vy));
+        } else {
+            alien.pos.y = Math.max(minY, Math.min(maxY, alien.pos.y + Math.sin(t) * 1.0));
+        }
     }
 
     alien.vx = alien.pos.x - prevX;
     const dy = alien.pos.y - prevY;
     if (alien.vx * alien.vx + dy * dy > 0.0004) {
         alien.headingAngle = Math.atan2(dy, alien.vx);
-    }
-
-    // Clean exit off-screen instead of infinite bounce
-    if (
-        alien.pos.y > CANVAS_HEIGHT + 160 ||
-        alien.pos.x < -alien.width - 160 ||
-        alien.pos.x > CANVAS_WIDTH + 160
-    ) {
-        alien.active = false;
     }
 };
 
@@ -110,23 +135,34 @@ export class StandardAlien extends AlienEntity {
         }
     }
 
-    // Single-pass strafer without infinite lateral bounce
+    // Persistent strafer patrolling horizontally inside visible combat bounds until destroyed
     private updateStrafer(ctx: AlienUpdateContext) {
-        const vx = this.vx || 4.2;
+        const minX = COMBAT_ARENA_BOUNDS.minX;
+        const maxX = Math.max(minX, COMBAT_ARENA_BOUNDS.maxX - this.width);
+        const minY = COMBAT_ARENA_BOUNDS.minY;
+        const maxY = Math.max(minY, COMBAT_ARENA_BOUNDS.maxY - this.height);
+
+        let vx = this.vx || 4.2;
         const prevY = this.pos.y;
         this.pos.x += vx;
+        if (this.pos.x > maxX && vx > 0) {
+            this.pos.x = maxX;
+            vx = -Math.abs(vx);
+            this.vx = vx;
+            this.hasFired = false;
+        } else if (this.pos.x < minX && vx < 0) {
+            this.pos.x = minX;
+            vx = Math.abs(vx);
+            this.vx = vx;
+            this.hasFired = false;
+        }
+
         if (this.baseY !== undefined) {
-            this.baseY += 0.35;
-            this.pos.y = this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.055) * 65;
+            this.baseY = Math.max(minY + 35, Math.min(maxY - 35, this.baseY));
+            this.pos.y = Math.max(minY, Math.min(maxY, this.baseY + Math.sin((ctx.gameTime + this.timeOffset) * 0.055) * 55));
         }
         const dy = this.pos.y - prevY;
         this.headingAngle = Math.atan2(dy, vx);
-
-        const buffer = 120;
-        if ((vx > 0 && this.pos.x > CANVAS_WIDTH + buffer) || (vx < 0 && this.pos.x < -this.width - buffer)) {
-            this.active = false;
-            return;
-        }
 
         if (!this.hasFired && isAlienOnScreenForFire(this)) {
             const fireX = vx > 0 ? CANVAS_WIDTH * 0.38 : CANVAS_WIDTH * 0.62;
