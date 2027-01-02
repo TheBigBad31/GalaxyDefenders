@@ -1,9 +1,9 @@
 import { nextEntityId } from '../utils/id';
 
 import { 
-  GameState, Player, Alien, Bullet, Particle, PowerUp, PowerUpType, AlienType,
+  GameState, GameMode, Player, Alien, Bullet, Particle, PowerUp, PowerUpType, AlienType,
   MovementType, BlastZone, Star, Nebula, MissileSize, PlayerStats, PowerUpCategory,
-  ShipConfig, BossStatus
+  ShipConfig, BossStatus, BossRushStatus, VictorySummary
 } from '../types';
 import { 
   CANVAS_WIDTH, CANVAS_HEIGHT, PLAYER_SIZE, BULLET_SIZE, 
@@ -13,7 +13,12 @@ import {
 } from '../constants';
 import { PALETTES } from '../constants/palettes';
 import { generateAllSprites } from '../utils/graphics';
-import { createPowerUp, spawnWaveEnemies } from './spawning';
+import { createPowerUp, spawnWaveEnemies, BOSS_RUSH_STAGES, spawnBossRushBoss } from './spawning';
+import {
+  BOSS_RUSH_INTERLUDE_FRAMES,
+  buildBossRushStatus,
+  createInactiveBossRushStatus
+} from './bossRush';
 import { createAlien } from './formations/utils';
 import { drawGame } from './renderer';
 import { initAudio, playSound } from '../services/audioService';
@@ -46,6 +51,8 @@ export interface GameCallbacks {
     onCollectPowerUp: (x: number, y: number, type: PowerUpType, color: string) => void;
     setMissileProgress: (progress: number) => void;
     setBossStatus: (status: BossStatus) => void;
+    setBossRushStatus?: (status: BossRushStatus) => void;
+    onVictory?: (summary: VictorySummary) => void;
     onGameOver: (reason: string) => void;
     setCombo?: (combo: ComboState) => void;
 }
@@ -57,9 +64,20 @@ export class GameEngine {
     
     // Game State
     public gameState: GameState = GameState.MENU;
+    public gameMode: GameMode = 'ARCADE';
     public score: number = 0;
     public level: number = 1;
     private combo: ComboState = createComboState();
+
+    // Boss Rush State
+    public bossRushStatus: BossRushStatus = createInactiveBossRushStatus();
+    private bossRushStageIndex: number = 0;
+    private bossRushInInterlude: boolean = false;
+    private bossRushInterludeTimer: number = 0;
+    private bossRushElapsedFrames: number = 0;
+    private bossRushCompleted: boolean = false;
+    private bossRushBossId: string | null = null;
+    private bossRushRecoveryNote: string | undefined = undefined;
     
     // Entities
     public player: Player;
@@ -323,11 +341,13 @@ export class GameEngine {
         this.animationFrameId = 0;
     }
 
-    public initGame(selectedShip: ShipConfig) {
+    public initGame(selectedShip: ShipConfig, mode: GameMode = 'ARCADE') {
         // Determine Ship Scale
         const scale = selectedShip.scale || 1.0;
         const w = PLAYER_SIZE.width * scale;
         const h = PLAYER_SIZE.height * scale;
+
+        this.gameMode = mode;
 
         this.player = {
             id: 'player', 
@@ -350,7 +370,12 @@ export class GameEngine {
             Object.assign(this.player, selectedShip.baseStats);
         }
 
-        this.level = 1;
+        if (mode === 'BOSS_RUSH') {
+            this.player.beamLevel = Math.max(this.player.beamLevel, 1);
+            this.player.missileLevel = Math.max(this.player.missileLevel, 1);
+        }
+
+        this.level = mode === 'BOSS_RUSH' ? BOSS_RUSH_STAGES[0].sector : 1;
         this.wave = 0;
         this.waveTimer = 30;
         this.wavesSinceLastPowerUpDrop = 0;
@@ -366,14 +391,38 @@ export class GameEngine {
         this.bossActive = false;
         this.bossRef = null;
         this.ufoRef = null;
+
+        // Reset Boss Rush state
+        this.bossRushStageIndex = 0;
+        this.bossRushInInterlude = mode === 'BOSS_RUSH';
+        this.bossRushInterludeTimer = mode === 'BOSS_RUSH' ? BOSS_RUSH_INTERLUDE_FRAMES : 0;
+        this.bossRushElapsedFrames = 0;
+        this.bossRushCompleted = false;
+        this.bossRushBossId = null;
+        this.bossRushRecoveryNote = undefined;
+
+        if (mode === 'BOSS_RUSH') {
+            this.bossRushStatus = buildBossRushStatus({
+                stage: BOSS_RUSH_STAGES[0],
+                stageIndex: 0,
+                totalStages: BOSS_RUSH_STAGES.length,
+                inInterlude: true,
+                interludeRemainingFrames: BOSS_RUSH_INTERLUDE_FRAMES,
+                elapsedFrames: 0,
+                completed: false,
+            });
+        } else {
+            this.bossRushStatus = createInactiveBossRushStatus();
+        }
         
         // Reset UI
-        this.callbacks.setLevel(1);
+        this.callbacks.setLevel(this.level);
         this.callbacks.setHp(this.player.hp);
         this.callbacks.setMaxHp(this.player.maxHp);
         this.callbacks.setShieldEnergy(this.player.shieldEnergy);
         this.callbacks.setMissileProgress(100);
         this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
+        this.callbacks.setBossRushStatus?.(this.bossRushStatus);
         this.callbacks.setScore(0);
         this.combo = createComboState();
         this.callbacks.setCombo?.(this.combo);
@@ -384,6 +433,20 @@ export class GameEngine {
         this.lastUiShield = -1;
         this.lastUiMissile = -1;
         this.lastBossStatusKey = '';
+    }
+
+    /**
+     * Advances a single fixed simulation frame (60Hz). Useful for deterministic tests.
+     */
+    public stepFrame(dt: number = this.FIXED_DT) {
+        this.update(dt);
+    }
+
+    /**
+     * Applies damage to an alien through the standard hit pipeline (modular bosses, phase transitions, drops, Boss Rush progression).
+     */
+    public applyDamageToAlien(alien: Alien, damage: number = 1, moduleId?: string) {
+        this.handleAlienHit(alien, damage, moduleId);
     }
 
     public spawnAlien(type: AlienType) {
@@ -529,6 +592,29 @@ export class GameEngine {
 
     // --- UPDATE SUB-SYSTEMS ---
 
+    private isActiveStageBoss(alien: Alien): boolean {
+        if (this.gameMode === 'BOSS_RUSH') {
+            return this.bossRushBossId !== null && alien.id === this.bossRushBossId;
+        }
+        return isSupremeBoss(alien.type);
+    }
+
+    private emitBossRushStatus() {
+        if (this.gameMode !== 'BOSS_RUSH') return;
+        const stage = BOSS_RUSH_STAGES[this.bossRushStageIndex] ?? BOSS_RUSH_STAGES[BOSS_RUSH_STAGES.length - 1] ?? null;
+        this.bossRushStatus = buildBossRushStatus({
+            stage,
+            stageIndex: this.bossRushStageIndex,
+            totalStages: BOSS_RUSH_STAGES.length,
+            inInterlude: this.bossRushInInterlude,
+            interludeRemainingFrames: this.bossRushInterludeTimer,
+            elapsedFrames: this.bossRushElapsedFrames,
+            completed: this.bossRushCompleted,
+            recoveryNote: this.bossRushRecoveryNote,
+        });
+        this.callbacks.setBossRushStatus?.(this.bossRushStatus);
+    }
+
     private updateBossStatus() {
         let boss: Alien | null = null;
         let ufo: Alien | null = null;
@@ -537,7 +623,7 @@ export class GameEngine {
             const a = aliens[i];
             if (!a.active) continue;
             if (a.type === AlienType.UFO) ufo = a;
-            else if (isSupremeBoss(a.type)) {
+            else if (this.isActiveStageBoss(a)) {
                 boss = a;
             }
         }
@@ -547,11 +633,15 @@ export class GameEngine {
         if (boss) {
             const phase = boss.bossPhase ?? 1;
             const modStats = getBossModuleStats(boss);
+            const displayName =
+                this.gameMode === 'BOSS_RUSH'
+                    ? (BOSS_RUSH_STAGES[this.bossRushStageIndex]?.name ?? boss.type.replace(/_/g, ' '))
+                    : boss.type.replace(/_/g, ' ');
             const key = `${boss.id}:${Math.ceil(boss.hp)}:${phase}:${modStats.activeModules}/${modStats.totalModules}:${modStats.shieldProtected}`;
             if (this.lastBossStatusKey !== key) {
                 this.callbacks.setBossStatus({
                     active: true,
-                    name: boss.type.replace(/_/g, ' '),
+                    name: displayName,
                     hp: boss.hp,
                     maxHp: boss.maxHp,
                     color: boss.color,
@@ -670,6 +760,11 @@ export class GameEngine {
     }
 
     private updateWaveLogic() {
+        if (this.gameMode === 'BOSS_RUSH') {
+            this.updateBossRushLogic();
+            return;
+        }
+
         if (!this.bossActive) {
             if (this.wave < WAVE_CONFIG.wavesPerLevel) {
                 const freezeThreshold = getWaveFreezeThreshold(this.level);
@@ -711,6 +806,149 @@ export class GameEngine {
                 this.waveTimer = 180;
             }
         }
+    }
+
+    private updateBossRushLogic() {
+        if (this.bossRushCompleted) return;
+
+        this.bossRushElapsedFrames++;
+
+        if (this.bossRushInInterlude) {
+            this.bossRushInterludeTimer--;
+            if (this.bossRushInterludeTimer <= 0) {
+                const boss = spawnBossRushBoss(this.bossRushStageIndex);
+                if (boss) {
+                    this.aliens.push(boss);
+                    this.bossActive = true;
+                    this.bossRushBossId = boss.id;
+                    this.bossRushInInterlude = false;
+                    this.bossRushRecoveryNote = undefined;
+                    this.createExplosion(CANVAS_WIDTH / 2, 100, '#ff0000', 'MASSIVE');
+                    playSound('BOSS_SPAWN');
+                    this.emitBossRushStatus();
+                    return;
+                }
+            }
+        }
+
+        if (this.bossRushElapsedFrames % 6 === 0) {
+            this.emitBossRushStatus();
+        }
+    }
+
+    private onBossRushBossDefeated(boss: Alien) {
+        this.bossActive = false;
+        this.bossRushBossId = null;
+        triggerRumble('BOSS_EXPLOSION');
+        this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });
+        this.lastBossStatusKey = '';
+
+        // Trigger Boss Meltdown cascading HD explosion
+        const cx = boss.pos.x + boss.width / 2;
+        const cy = boss.pos.y + boss.height / 2;
+        this.createExplosion(cx, cy, '#f97316', 'MASSIVE');
+        this.blastZones.push({
+            id: `meltdown-${Date.now()}-${Math.random()}`,
+            x: cx,
+            y: cy,
+            radius: 110,
+            maxRadius: 110,
+            life: 1.0,
+            decay: 0.025,
+            color: '#f97316',
+            damage: 0,
+            damageTimer: 0,
+            damageInterval: 999,
+            ticksRemaining: 0,
+        });
+
+        // Clear stray minions & enemy projectiles for a clean interlude
+        for (let i = 0; i < this.aliens.length; i++) {
+            const other = this.aliens[i];
+            if (other.id !== boss.id && other.active) {
+                other.hp = 0;
+                other.active = false;
+                this.createExplosion(
+                    other.pos.x + other.width / 2,
+                    other.pos.y + other.height / 2,
+                    other.color,
+                    'SMALL'
+                );
+            }
+        }
+        for (let i = 0; i < this.bullets.length; i++) {
+            if (this.bullets[i].isEnemy) {
+                this.bullets[i].active = false;
+            }
+        }
+
+        // Stage clear bonus
+        this.score += DIFFICULTY_SCALE.levelBonus * (this.bossRushStageIndex + 1);
+        this.callbacks.setScore(this.score);
+
+        // Advance to next Boss Rush stage or trigger Victory
+        this.bossRushStageIndex++;
+        if (this.bossRushStageIndex >= BOSS_RUSH_STAGES.length) {
+            this.bossRushCompleted = true;
+            this.bossRushInInterlude = false;
+            this.bossRushInterludeTimer = 0;
+            this.gameState = GameState.VICTORY;
+            this.emitBossRushStatus();
+            this.callbacks.onVictory?.({
+                mode: 'BOSS_RUSH',
+                score: this.score,
+                level: this.level,
+                elapsedMs: Math.round((this.bossRushElapsedFrames / 60) * 1000),
+                bossesDefeated: BOSS_RUSH_STAGES.length,
+            });
+            return;
+        }
+
+        const nextStage = BOSS_RUSH_STAGES[this.bossRushStageIndex];
+        if (nextStage.sector !== this.level) {
+            this.level = nextStage.sector;
+            this.callbacks.setLevel(this.level);
+        }
+
+        // Interlude recovery bonus (partial heal + shield recharge + weapon drop)
+        const prevHp = this.player.hp;
+        const prevShield = this.player.shieldEnergy;
+        if (nextStage.recoveryHp > 0) {
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + nextStage.recoveryHp);
+            this.callbacks.setHp(this.player.hp);
+        }
+        if (nextStage.recoveryShield > 0) {
+            this.player.shieldEnergy = Math.min(
+                this.player.maxShieldEnergy,
+                this.player.shieldEnergy + nextStage.recoveryShield
+            );
+            this.callbacks.setShieldEnergy(this.player.shieldEnergy);
+            this.lastUiShield = this.player.shieldEnergy;
+        }
+        if (nextStage.dropCategory) {
+            const pu = createPowerUp(
+                CANVAS_WIDTH / 2 - POWERUP_SIZE.width / 2,
+                160,
+                undefined,
+                nextStage.dropCategory
+            );
+            pu.vx = 0;
+            pu.vy = 1.1;
+            this.powerUps.push(pu);
+        }
+        playSound('POWERUP');
+
+        const healed = Math.max(0, Math.round(this.player.hp - prevHp));
+        const shielded = Math.max(0, Math.round(this.player.shieldEnergy - prevShield));
+        const parts: string[] = [];
+        if (healed > 0) parts.push(`+${healed} HP`);
+        if (shielded > 0) parts.push(`+${shielded}% SHIELD`);
+        if (nextStage.dropCategory) parts.push(`${nextStage.dropCategory} DROP`);
+        this.bossRushRecoveryNote = parts.length > 0 ? parts.join(' • ') : 'SYSTEMS NOMINAL';
+
+        this.bossRushInInterlude = true;
+        this.bossRushInterludeTimer = BOSS_RUSH_INTERLUDE_FRAMES;
+        this.emitBossRushStatus();
     }
 
     private updateShooting(input: InputState) {
@@ -888,7 +1126,7 @@ export class GameEngine {
                 }
             }
             updateAlien(alien, aCtx);
-            const isBoss = isSupremeBoss(alien.type);
+            const isBoss = isSupremeBoss(alien.type) || this.isActiveStageBoss(alien);
             if (!isBoss) {
                 if (alien.pathState) {
                     if (alien.pathState.phase === 'DONE') {
@@ -1115,7 +1353,9 @@ export class GameEngine {
             const dropX = alien.pos.x + alien.width / 2 - POWERUP_SIZE.width / 2;
             const dropY = alien.pos.y + alien.height / 2;
 
-            if (bossTypes.includes(alien.type)) {
+            if (this.gameMode === 'BOSS_RUSH' && this.isActiveStageBoss(alien)) {
+                this.onBossRushBossDefeated(alien);
+            } else if (bossTypes.includes(alien.type)) {
                 this.bossActive = false;
                 triggerRumble('BOSS_EXPLOSION');
                 this.callbacks.setBossStatus({ active: false, name: '', hp: 0, maxHp: 1, color: '' });

@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Play, RotateCcw, Rocket, Home, Pause } from 'lucide-react';
+import { GameMode, BossRushStatus } from '../../types';
+import { formatBossRushTime } from '../../systems/bossRush';
 import type { GamepadNavEvent } from '../../App';
 
 interface PauseOverlayProps {
     score: number;
     level: number;
+    gameMode?: GameMode;
+    bossRushStatus?: BossRushStatus;
     onResume: () => void;
     onRestart: () => void;
     onChangeShip: () => void;
@@ -14,7 +18,7 @@ interface PauseOverlayProps {
 }
 
 export const PauseOverlay: React.FC<PauseOverlayProps> = ({
-    score, level, onResume, onRestart, onChangeShip, onMainMenu, gamepadEvent, disabled = false
+    score, level, gameMode = 'ARCADE', bossRushStatus, onResume, onRestart, onChangeShip, onMainMenu, gamepadEvent, disabled = false
 }) => {
     const [focusedIndex, setFocusedIndex] = useState(0);
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
@@ -74,7 +78,9 @@ export const PauseOverlay: React.FC<PauseOverlayProps> = ({
             </div>
 
             <div className="text-xs font-mono text-gray-400 tracking-widest mb-8">
-                SECTOR {level} • SCORE {score.toString().padStart(6, '0')}
+                {gameMode === 'BOSS_RUSH' && bossRushStatus?.active
+                    ? `BOSS RUSH ${bossRushStatus.stageIndex + 1}/${bossRushStatus.totalStages} • ${formatBossRushTime(bossRushStatus.elapsedMs)} • SCORE ${score.toString().padStart(6, '0')}`
+                    : `SECTOR ${level} • SCORE ${score.toString().padStart(6, '0')}`}
             </div>
 
             <div className="flex flex-col gap-3 w-full max-w-xs">
