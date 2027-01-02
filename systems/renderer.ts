@@ -569,12 +569,74 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
     }
     
     if (b.variant === 'PLAYER_FLAME') {
+        const life = Math.max(0, Math.min(1, b.life ?? 1));
+        const isBolton = player.shipId === 'BOLTON';
+        const cx = b.pos.x + b.width * 0.5;
+        const cy = b.pos.y + b.height * 0.5;
+        const baseR = Math.max(8, b.width * 0.55);
+        const radius = baseR * (isBolton ? 1.22 : 1.0) + Math.sin(gameTime * 0.7 + (b.wavePhase ?? 0)) * 2.2;
+        const angle = Math.atan2(b.velocity, b.vx) + Math.PI * 0.5;
+
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = b.life || 1;
-        const cx = b.pos.x + b.width/2;
-        const cy = b.pos.y + b.height/2;
-        const radius = b.width/2 + Math.random()*3;
-        ctx.drawImage(getFlameSpriteCanvas(), cx - radius, cy - radius, radius * 2, radius * 2);
+
+        // 1. Outer thermal fire aura (shifts from bright orange to deep crimson at plume tip)
+        const outerColor = life > 0.45 ? '#f97316' : '#dc2626';
+        drawGlow(ctx, outerColor, cx, cy, radius * (isBolton ? 2.1 : 1.65), life * (isBolton ? 0.65 : 0.45));
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // 2. Stretched main flame plume sprite along jet vector
+        ctx.globalAlpha = Math.min(1, life * 1.15);
+        const stretchY = isBolton ? 1.48 : 1.3;
+        ctx.drawImage(
+            getFlameSpriteCanvas(),
+            -radius,
+            -radius * stretchY,
+            radius * 2,
+            radius * 2 * stretchY
+        );
+
+        // 3. Swirling fire tongue lobes for organic flamethrower turbulence
+        const wobble = Math.sin(gameTime * 0.55 + (b.wavePhase ?? 0)) * radius * 0.22;
+        ctx.fillStyle = life > 0.55 ? '#fde047' : life > 0.25 ? '#f97316' : '#b91c1c';
+        ctx.globalAlpha = life * (isBolton ? 0.78 : 0.6);
+        ctx.beginPath();
+        ctx.moveTo(0, -radius * stretchY * 0.92);
+        ctx.quadraticCurveTo(radius * 0.72 + wobble, -radius * 0.15, 0, radius * 0.85);
+        ctx.quadraticCurveTo(-radius * 0.72 + wobble, -radius * 0.15, 0, -radius * stretchY * 0.92);
+        ctx.fill();
+
+        // 4. High-temperature incandescent core (Bolton gets blue-white plasma torch core near nozzle!)
+        if (life > 0.35) {
+            const coreScale = (life - 0.35) / 0.65;
+            if (isBolton && life > 0.62) {
+                ctx.fillStyle = '#7dd3fc';
+                ctx.globalAlpha = ((life - 0.62) / 0.38) * 0.75;
+                ctx.beginPath();
+                ctx.ellipse(0, radius * 0.1, radius * 0.48 * coreScale, radius * 0.78 * coreScale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = coreScale * (isBolton ? 0.95 : 0.8);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, radius * 0.28 * coreScale, radius * 0.55 * coreScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 5. Bolton signature orbiting fire sparks inside the jet
+        if (isBolton) {
+            ctx.rotate(b.rotation ?? gameTime * 0.18);
+            ctx.fillStyle = '#fef08a';
+            ctx.globalAlpha = life * 0.9;
+            ctx.beginPath();
+            ctx.arc(radius * 0.58, -radius * 0.25, 2.2, 0, Math.PI * 2);
+            ctx.arc(-radius * 0.52, radius * 0.3, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
         ctx.restore();
         return;
     }
@@ -1037,6 +1099,34 @@ const renderPlayer = (ctx: CanvasRenderingContext2D, player: Player, gameTime: n
             0,
             Math.PI * 2
         );
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = prevOp;
+    }
+
+    // Bolton front pyrotechnic nozzle ignition cone while firing flamethrower
+    if (player.shipId === 'BOLTON' && player.flameLevel > 0 && player.flameTimer > 0) {
+        const pulse = 0.85 + Math.sin(gameTime * 1.4) * 0.2;
+        const noseY = -player.height * 0.52;
+        const coneH = (26 + player.flameLevel * 6) * pulse;
+        const coneW = (13 + player.flameLevel * 2.5) * pulse;
+        ctx.globalCompositeOperation = 'lighter';
+        drawGlow(ctx, '#f97316', 0, noseY - coneH * 0.35, coneH * 1.15, 0.72);
+        ctx.fillStyle = '#fde047';
+        ctx.globalAlpha = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-coneW * 0.55, noseY + 4);
+        ctx.lineTo(coneW * 0.55, noseY + 4);
+        ctx.lineTo(0, noseY - coneH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath();
+        ctx.moveTo(-coneW * 0.28, noseY + 2);
+        ctx.lineTo(coneW * 0.28, noseY + 2);
+        ctx.lineTo(0, noseY - coneH * 0.62);
+        ctx.closePath();
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = prevOp;

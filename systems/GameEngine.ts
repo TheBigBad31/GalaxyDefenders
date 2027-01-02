@@ -1023,19 +1023,45 @@ export class GameEngine {
                 const conf = WEAPON_BALANCE.FLAME;
                 const lvl = Math.min(player.flameLevel, WEAPON_BALANCE.MAX_LEVEL);
                 const projCount = conf.PROJECTILES[lvl];
+                const isBolton = player.shipId === 'BOLTON';
+                const initSize = isBolton ? 14 : 10;
+                const maxFlameScale = isBolton ? 3.4 : 2.6;
                 const spawnFlame = (angleOffset: number) => {
-                    const speed = conf.SPEED_MIN + Math.random() * conf.SPEED_VAR;
+                    const speed = conf.SPEED_MIN + Math.random() * conf.SPEED_VAR + (isBolton ? 0.6 : 0);
                     const angle = -Math.PI / 2 + angleOffset;
                     this.bullets.push({
-                        id: nextEntityId(), pos: { x: player.pos.x + player.width / 2 - 4, y: player.pos.y },
-                        width: 8, height: 8, color: COLORS.powerupFlame, active: true,
+                        id: nextEntityId(),
+                        pos: { x: player.pos.x + player.width / 2 - initSize / 2, y: player.pos.y - (isBolton ? 6 : 0) },
+                        width: initSize, height: initSize,
+                        baseWidth: initSize, baseHeight: initSize,
+                        maxScale: maxFlameScale,
+                        wavePhase: Math.random() * Math.PI * 2,
+                        rotation: (Math.random() - 0.5) * 0.6,
+                        color: COLORS.powerupFlame, active: true,
                         velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
                         isEnemy: false, variant: 'PLAYER_FLAME', life: conf.LIFE, damage: conf.DAMAGE
                     });
                 };
                 for (let i = 0; i < projCount; i++) {
-                    const spread = projCount === 1 ? 0 : ((i / (projCount - 1)) - 0.5) * 0.36;
+                    const spread = projCount === 1 ? 0 : ((i / (projCount - 1)) - 0.5) * (isBolton ? 0.44 : 0.36);
                     spawnFlame(spread + (Math.random() - 0.5) * 0.08);
+                }
+                // Bolton pyrotechnic muzzle embers burst
+                if (isBolton) {
+                    const muzzleX = player.pos.x + player.width / 2;
+                    const muzzleY = player.pos.y - 2;
+                    for (let e = 0; e < 2; e++) {
+                        this.particles.push({
+                            id: `p${this.particleSeq++}`,
+                            pos: { x: muzzleX + (Math.random() - 0.5) * 14, y: muzzleY },
+                            velocity: { x: (Math.random() - 0.5) * 3.2, y: -(Math.random() * 4.5 + 3.5) },
+                            life: 0.75,
+                            color: e === 0 ? '#fef08a' : '#fb923c',
+                            size: Math.random() * 2.5 + 1.8,
+                            type: 'SPARK',
+                            decay: 0.06
+                        });
+                    }
                 }
                 player.flameTimer = conf.COOLDOWN;
             }
