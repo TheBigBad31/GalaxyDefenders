@@ -441,6 +441,50 @@ const renderBlastZones = (ctx: CanvasRenderingContext2D, blastZones: BlastZone[]
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < blastZones.length; i++) {
         const zone = blastZones[i];
+
+        if (zone.kind === 'STASIS') {
+            const fadeAlpha = Math.min(1, zone.life * 4);
+            const r = zone.radius * (1 + Math.sin(gameTime * 0.08) * 0.03);
+            ctx.save();
+            ctx.globalCompositeOperation = 'source-over';
+
+            // Translucent temporal stasis dome
+            const grad = ctx.createRadialGradient(zone.x, zone.y, r * 0.1, zone.x, zone.y, r);
+            grad.addColorStop(0, `rgba(99, 102, 241, ${0.14 * fadeAlpha})`);
+            grad.addColorStop(0.65, `rgba(56, 189, 248, ${0.22 * fadeAlpha})`);
+            grad.addColorStop(1, `rgba(14, 165, 233, ${0.06 * fadeAlpha})`);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(zone.x, zone.y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating dashed outer stasis ring
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.translate(zone.x, zone.y);
+            ctx.rotate(gameTime * 0.02);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.globalAlpha = 0.78 * fadeAlpha;
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Counter-rotating inner purple temporal ring
+            ctx.rotate(-gameTime * 0.05);
+            ctx.strokeStyle = '#c084fc';
+            ctx.globalAlpha = 0.55 * fadeAlpha;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([6, 10]);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.restore();
+            continue;
+        }
+
         const pulse = 1 + Math.sin(gameTime * 0.25) * 0.08;
         const currentRadius = zone.radius * pulse;
         const progress = Math.max(0, Math.min(1, 1 - zone.life));
@@ -621,12 +665,37 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.fill();
             break;
         }
-        case 'ENEMY_SNIPER':
-            drawGlow(ctx, '#f43f5e', cx, cy, b.width * 1.6, 0.78);
-            drawCachedSprite(ctx, cache, 'BULLET_SNIPER', b.pos.x, b.pos.y, b.width, b.height);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(cx - 1, b.pos.y + 2, 2, Math.max(4, b.height - 4));
+        case 'ENEMY_SNIPER': {
+            const angle = Math.atan2(b.velocity, b.vx);
+            const len = Math.max(26, b.height);
+            const trailLen = 52;
+            drawGlow(ctx, '#f43f5e', cx, cy, len * 1.1, 0.85);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            ctx.globalCompositeOperation = 'lighter';
+            // Long glowing sniper tracer trail behind projectile
+            const grad = ctx.createLinearGradient(-trailLen, 0, len * 0.5, 0);
+            grad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+            grad.addColorStop(0.55, 'rgba(244, 63, 94, 0.85)');
+            grad.addColorStop(1, '#ffffff');
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = Math.max(5, b.width * 0.85);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-trailLen, 0);
+            ctx.lineTo(len * 0.45, 0);
+            ctx.stroke();
+            // White-hot core needle
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-len * 0.55, 0);
+            ctx.lineTo(len * 0.5, 0);
+            ctx.stroke();
+            ctx.restore();
             break;
+        }
         case 'ENEMY_DESTRUCTIBLE':
             drawGlow(ctx, '#f97316', cx, cy, b.width * 1.4, 0.68);
             drawCachedSprite(ctx, cache, 'BULLET_DESTRUCTIBLE', b.pos.x, b.pos.y, b.width, b.height);
@@ -754,6 +823,29 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.beginPath();
             ctx.ellipse(0, 0, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_STASIS': {
+            const r = Math.max(7, b.width * 0.5);
+            const rot = b.rotation ?? gameTime * 0.14;
+            drawGlow(ctx, '#38bdf8', cx, cy, r * 2.4, 0.75);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 1.15, r * 0.55, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 0.55, r * 1.15, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(3, r * 0.48), 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
             break;
         }
@@ -1442,7 +1534,11 @@ const renderPowerUps = (ctx: CanvasRenderingContext2D, powerUps: PowerUp[], game
         else if (p.type === PowerUpType.SIDEWINDER) spriteKey = 'POWERUP_SIDEWINDER';
         else if (p.type === PowerUpType.REPAIR_KIT) spriteKey = 'POWERUP_REPAIR';
 
-        drawCachedSprite(ctx, cache, spriteKey, -17, -17, 34, 34);
+        const drawSize = Math.round(Math.max(46, p.width * 1.25));
+        const halfDraw = drawSize / 2;
+        const glowPulse = 1 + Math.sin(gameTime * 0.16) * 0.12;
+        drawGlow(ctx, p.color || '#38bdf8', 0, 0, drawSize * 0.85 * glowPulse, 0.45);
+        drawCachedSprite(ctx, cache, spriteKey, -halfDraw, -halfDraw, drawSize, drawSize);
         ctx.restore();
     }
 };

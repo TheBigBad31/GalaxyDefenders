@@ -92,7 +92,10 @@ export abstract class AlienEntity implements Alien {
         if (props.telegraphColor !== undefined) this.telegraphColor = props.telegraphColor;
         if (props.guaranteedDropCategory !== undefined) this.guaranteedDropCategory = props.guaranteedDropCategory;
         if (props.sniperPhase) this.sniperPhase = props.sniperPhase;
+        if (props.sniperTimer !== undefined) this.sniperTimer = props.sniperTimer;
+        if (props.aimAngle !== undefined) this.aimAngle = props.aimAngle;
         if (props.ufoState) this.ufoState = props.ufoState;
+        if (props.beamTimer !== undefined) this.beamTimer = props.beamTimer;
         if (props.bossPhase !== undefined) this.bossPhase = props.bossPhase;
         if (props.modules !== undefined) this.modules = props.modules;
         if (props.phaseTransitionTimer !== undefined) this.phaseTransitionTimer = props.phaseTransitionTimer;

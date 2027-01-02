@@ -60,6 +60,48 @@ export const updateEnemyBullet = (ctx: BulletUpdateContext) => {
         bullet.height = bullet.baseHeight * scaleY;
         bullet.pos.x = cx - bullet.width * 0.5;
         bullet.pos.y = cy - bullet.height * 0.5;
+    } else if (bullet.variant === 'ENEMY_STASIS') {
+        bullet.pos.x += bullet.vx;
+        bullet.pos.y += bullet.velocity;
+        bullet.rotation = (bullet.rotation ?? 0) + 0.14;
+        if (bullet.lifeTime !== undefined) {
+            bullet.lifeTime--;
+            if (bullet.lifeTime <= 0) {
+                bullet.active = false;
+                const cx = bullet.pos.x + bullet.width * 0.5;
+                const cy = bullet.pos.y + bullet.height * 0.5;
+                ctx.blastZones?.push({
+                    id: nextEntityId(),
+                    x: cx,
+                    y: cy,
+                    radius: 95,
+                    maxRadius: 95,
+                    life: 1.0,
+                    decay: 1 / 270, // ~4.5s at 60fps
+                    color: '#38bdf8',
+                    damage: 0,
+                    damageTimer: 0,
+                    damageInterval: 999,
+                    ticksRemaining: 0,
+                    kind: 'STASIS',
+                    slowFactor: 0.38
+                });
+                ctx.playSound('SHIELD');
+                for (let i = 0; i < 10; i++) {
+                    const angle = (Math.PI * 2 * i) / 10;
+                    ctx.particles.push({
+                        id: nextEntityId(),
+                        pos: { x: cx, y: cy },
+                        velocity: { x: Math.cos(angle) * 2.2, y: Math.sin(angle) * 2.2 },
+                        life: 0.85,
+                        color: i % 2 === 0 ? '#38bdf8' : '#a78bfa',
+                        size: 3.5,
+                        type: 'SPARK',
+                        decay: 0.04
+                    });
+                }
+            }
+        }
     } else if (bullet.variant === 'ENEMY_HOMING') {
         if (bullet.lifeTime !== undefined) {
             bullet.lifeTime--;

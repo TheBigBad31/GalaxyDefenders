@@ -246,7 +246,7 @@ export const spawnSniperBattery = (level: number, opts: AnchorPatternOptions = {
             wave,
             {
                 sniperPhase: 'AIMING',
-                sniperTimer: 95 + i * 14
+                sniperTimer: 65 + i * 12
             },
             {
                 edge: 'top',

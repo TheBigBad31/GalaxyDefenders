@@ -132,9 +132,9 @@ export const MISSILE_BLAST_DURATION = WEAPON_BALANCE.MISSILE.BLAST_DURATION;
 export const MISSILE_STATS = WEAPON_BALANCE.MISSILE.STATS;
 
 // Sniper Timing (Frames at 60fps)
-export const SNIPER_AIM_DURATION = 110; 
-export const SNIPER_LOCK_DURATION = 40;  
-export const SNIPER_COOLDOWN = 170;      
+export const SNIPER_AIM_DURATION = 75; 
+export const SNIPER_LOCK_DURATION = 28;  
+export const SNIPER_COOLDOWN = 135;      
 
 // Damage Config
 export const DAMAGE_VALUES: Record<string, number> = {
@@ -149,6 +149,7 @@ export const DAMAGE_VALUES: Record<string, number> = {
     'ENEMY_WAVE': 12,
     'ENEMY_BOOMERANG': 14,
     'ENEMY_PLASMA_RING': 16,
+    'ENEMY_STASIS': 10,
     'UFO_BEAM': 3, 
     'BOSS': 22,
     'KAMIKAZE_COLLISION': 40,
@@ -239,7 +240,7 @@ export const UFO_SIZE = { width: 100, height: 54 };
 export const BULLET_SIZE = { width: 6, height: 16 };
 export const BULLET_HOMING_SPEED = 2.5;
 
-export const POWERUP_SIZE = { width: 24, height: 24 };
+export const POWERUP_SIZE = { width: 40, height: 40 };
 export const POWERUP_SPEED = POWERUP_BALANCE.SPEED; 
 export const POWERUP_CHANCE = POWERUP_BALANCE.CHANCE; 
 export const POWERUP_CYCLE_TIME = POWERUP_BALANCE.CYCLE_TIME; 
@@ -295,6 +296,7 @@ export const COLORS = {
   enemyBulletWave: '#2dd4bf',
   enemyBulletBoomerang: '#f59e0b',
   enemyBulletPlasmaRing: '#fb7185',
+  enemyBulletStasis: '#38bdf8',
   text: '#ffffff',
   powerupBeam: '#22d3ee',    
   powerupSpread: '#facc15',  

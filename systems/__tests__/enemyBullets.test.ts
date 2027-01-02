@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Bullet, Player } from '../../types';
+import { AlienType, BlastZone, Bullet, Player } from '../../types';
+import { POWERUP_SIZE } from '../../constants';
 import { updateEnemyBullet } from '../bullets/enemy';
 import { getHitbox } from '../collisions/utils';
+import { createAlien } from '../formations/utils';
+import { updateAlien } from '../aliens/manager';
 
 const makePlayer = (): Player => ({
     id: 'player',
@@ -160,5 +163,73 @@ describe('Diverse Enemy Bullet Mechanics', () => {
         expect(b.width).toBeCloseTo(18 * 1.9, 1);
         expect(b.height).toBeGreaterThan(10);
         expect(b.height).toBeLessThan(b.width);
+    });
+
+    it('detonates ENEMY_STASIS into a persistent STASIS slow field zone', () => {
+        const blastZones: BlastZone[] = [];
+        const b: Bullet = {
+            id: 'stasis-1',
+            pos: { x: 400, y: 200 },
+            width: 16,
+            height: 16,
+            color: '#38bdf8',
+            active: true,
+            vx: 0,
+            velocity: 2.2,
+            isEnemy: true,
+            variant: 'ENEMY_STASIS',
+            lifeTime: 10,
+            damage: 10
+        };
+        const player = makePlayer();
+        const ctx = {
+            bullet: b,
+            bullets: [b],
+            blastZones,
+            gameTime: 0,
+            particles: [],
+            playSound: vi.fn(),
+            player
+        };
+        for (let f = 0; f < 12 && b.active; f++) {
+            ctx.gameTime = f;
+            updateEnemyBullet(ctx);
+        }
+        expect(b.active).toBe(false);
+        expect(blastZones.length).toBe(1);
+        expect(blastZones[0].kind).toBe('STASIS');
+        expect(blastZones[0].slowFactor).toBeLessThan(0.5);
+        expect(blastZones[0].damage).toBe(0);
+    });
+
+    it('fires a visible ENEMY_SNIPER shot reliably after AIMING -> LOCKED cycle', () => {
+        const sniper = createAlien(AlienType.SNIPER, 400, 100, 'sniper-test', 1, {
+            sniperPhase: 'AIMING',
+            sniperTimer: 10
+        });
+        const bullets: Bullet[] = [];
+        const ctx = {
+            gameTime: 0,
+            currentLevel: 1,
+            player: makePlayer(),
+            aliens: [sniper],
+            bullets,
+            particles: [],
+            playSound: vi.fn(),
+            createExplosion: vi.fn()
+        };
+        for (let f = 0; f < 60; f++) {
+            ctx.gameTime = f;
+            updateAlien(sniper, ctx);
+        }
+        const sniperShots = bullets.filter(b => b.variant === 'ENEMY_SNIPER');
+        expect(sniperShots.length).toBe(1);
+        expect(sniperShots[0].width).toBeGreaterThanOrEqual(8);
+        expect(sniperShots[0].height).toBeGreaterThanOrEqual(28);
+    });
+
+    it('uses enlarged power-up dimensions for clear visibility', () => {
+        expect(POWERUP_SIZE.width).toBeGreaterThanOrEqual(38);
+        expect(POWERUP_SIZE.height).toBeGreaterThanOrEqual(38);
     });
 });

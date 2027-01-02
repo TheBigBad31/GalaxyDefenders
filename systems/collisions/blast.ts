@@ -11,6 +11,25 @@ export const handleBlastZones = (ctx: CollisionContext) => {
         const zone = blastZones[z];
         zone.life -= zone.decay;
 
+        if (zone.kind === 'STASIS') {
+            // Gentle floating temporal motes inside the stasis field (no damage)
+            if (Math.random() > 0.72) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * zone.radius * 0.88;
+                particles.push({
+                    id: nextEntityId(),
+                    pos: { x: zone.x + Math.cos(angle) * dist, y: zone.y + Math.sin(angle) * dist },
+                    velocity: { x: (Math.random() - 0.5) * 0.35, y: -0.35 },
+                    life: 0.55,
+                    color: Math.random() > 0.5 ? '#38bdf8' : '#c084fc',
+                    size: Math.random() * 2.5 + 1.5,
+                    type: 'SPARK',
+                    decay: 0.025
+                });
+            }
+            continue;
+        }
+
         // Visual effects for the blast
         if (Math.random() > 0.5) {
             const angle = Math.random() * Math.PI * 2;

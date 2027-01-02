@@ -261,7 +261,7 @@ export interface Alien extends Entity {
   entryTelegraph?: EntryTelegraph;
 }
 
-export type BulletVariant = 'PLAYER_BEAM' | 'PLAYER_SPREAD' | 'PLAYER_MISSILE' | 'PLAYER_FLAME' | 'PLAYER_SIDEWINDER' | 'ENEMY_NORMAL' | 'ENEMY_FAST' | 'ENEMY_HEAVY' | 'BOSS' | 'ENEMY_SNIPER' | 'ENEMY_DESTRUCTIBLE' | 'ENEMY_HOMING' | 'ENEMY_GALAXY' | 'ENEMY_POD' | 'ENEMY_WAVE' | 'ENEMY_BOOMERANG' | 'ENEMY_PLASMA_RING' | 'UFO_BEAM';
+export type BulletVariant = 'PLAYER_BEAM' | 'PLAYER_SPREAD' | 'PLAYER_MISSILE' | 'PLAYER_FLAME' | 'PLAYER_SIDEWINDER' | 'ENEMY_NORMAL' | 'ENEMY_FAST' | 'ENEMY_HEAVY' | 'BOSS' | 'ENEMY_SNIPER' | 'ENEMY_DESTRUCTIBLE' | 'ENEMY_HOMING' | 'ENEMY_GALAXY' | 'ENEMY_POD' | 'ENEMY_WAVE' | 'ENEMY_BOOMERANG' | 'ENEMY_PLASMA_RING' | 'ENEMY_STASIS' | 'UFO_BEAM';
 
 export type MissileSize = 'SMALL' | 'MEDIUM' | 'LARGE';
 
@@ -331,6 +331,8 @@ export interface BlastZone {
     damageTimer: number; // Timer to throttle damage frequency
     damageInterval: number; // Interval for damage ticks
     ticksRemaining?: number;
+    kind?: 'EXPLOSION' | 'STASIS';
+    slowFactor?: number;
 }
 
 export interface Star {

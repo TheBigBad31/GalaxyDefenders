@@ -12,6 +12,8 @@ import {
 const ELITE_TELEGRAPH_FRAMES = 24;
 
 export class EliteAlien extends AlienEntity {
+    private shotIndex = 0;
+
     constructor(props: Alien) {
         super(props);
         if (this.fireCooldown === undefined) {
@@ -54,10 +56,22 @@ export class EliteAlien extends AlienEntity {
                 const angles = isDanmakuFlower
                     ? [baseAngle - 0.42, baseAngle - 0.21, baseAngle, baseAngle + 0.21, baseAngle + 0.42]
                     : [baseAngle - 0.22, baseAngle, baseAngle + 0.22];
+                const useStasisCenter = !isDanmakuFlower && this.shotIndex % 2 === 1;
+                this.shotIndex++;
                 for (let i = 0; i < angles.length; i++) {
                     const angle = angles[i];
                     const isCenterOrGalaxy = isDanmakuFlower ? i % 2 === 0 : i === 1;
-                    if (isCenterOrGalaxy) {
+                    if (useStasisCenter && i === 1) {
+                        const stasisSpeed = speed * 0.85;
+                        bullets.push({
+                            id: nextEntityId(),
+                            pos: { x: alien.pos.x + alien.width / 2 - 8, y: alien.pos.y + alien.height },
+                            width: 16, height: 16,
+                            color: COLORS.enemyBulletStasis,
+                            active: true, velocity: Math.sin(angle) * stasisSpeed, vx: Math.cos(angle) * stasisSpeed,
+                            isEnemy: true, bulletType: 'HEAVY', variant: 'ENEMY_STASIS', lifeTime: 70, damage: 10
+                        });
+                    } else if (isCenterOrGalaxy) {
                         const galSpeed = speed * 0.82;
                         bullets.push({
                             id: nextEntityId(),
