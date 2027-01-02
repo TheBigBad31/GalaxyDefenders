@@ -1,0 +1,164 @@
+import { describe, it, expect, vi } from 'vitest';
+import { Bullet, Player } from '../../types';
+import { updateEnemyBullet } from '../bullets/enemy';
+import { getHitbox } from '../collisions/utils';
+
+const makePlayer = (): Player => ({
+    id: 'player',
+    shipId: 'MATTEWS',
+    pos: { x: 468, y: 710 },
+    width: 64,
+    height: 64,
+    color: '#0ea5e9',
+    active: true,
+    velocity: 1,
+    beamTimer: 0,
+    spreadTimer: 0,
+    flameTimer: 0,
+    sidewinderTimer: 0,
+    beamLevel: 0,
+    spreadLevel: 0,
+    flameLevel: 0,
+    sidewinderLevel: 0,
+    missileLevel: 0,
+    missileCooldown: 0,
+    missileSequenceActive: false,
+    missileWaveStep: 0,
+    missileWaveTimer: 0,
+    hp: 500,
+    maxHp: 500,
+    shieldEnergy: 100,
+    maxShieldEnergy: 100,
+    shieldRegenRate: 0.025,
+    isShielding: false,
+    lean: 0
+});
+
+const stepBullet = (bullet: Bullet, frames: number) => {
+    const player = makePlayer();
+    const ctx = {
+        bullet,
+        bullets: [bullet],
+        gameTime: 0,
+        particles: [],
+        playSound: vi.fn(),
+        player
+    };
+    for (let f = 0; f < frames; f++) {
+        ctx.gameTime = f;
+        updateEnemyBullet(ctx);
+    }
+};
+
+describe('Diverse Enemy Bullet Mechanics', () => {
+    it('expands ENEMY_GALAXY up to ~2.8x its initial size while rotating and keeping center trajectory', () => {
+        const b: Bullet = {
+            id: 'gal-1',
+            pos: { x: 493, y: 100 },
+            width: 14,
+            height: 14,
+            baseWidth: 14,
+            baseHeight: 14,
+            growthRate: 0.015,
+            maxScale: 2.8,
+            color: '#38bdf8',
+            active: true,
+            vx: 0,
+            velocity: 2.3,
+            isEnemy: true,
+            variant: 'ENEMY_GALAXY',
+            damage: 15
+        };
+
+        const initialCx = b.pos.x + b.width * 0.5;
+        stepBullet(b, 140);
+
+        expect(b.width).toBeCloseTo(14 * 2.8, 1);
+        expect(b.height).toBeCloseTo(14 * 2.8, 1);
+        expect(b.rotation).toBeGreaterThan(10);
+        // Center X stays aligned with vx=0 during expansion
+        expect(b.pos.x + b.width * 0.5).toBeCloseTo(initialCx, 2);
+
+        // Hitbox scales proportionally (~72% fair-play)
+        const box = getHitbox(b);
+        expect(box.width).toBeGreaterThan(24);
+        expect(box.width).toBeLessThan(b.width);
+    });
+
+    it('oscillates ENEMY_WAVE sinusoidally perpendicular to its heading', () => {
+        const b: Bullet = {
+            id: 'wave-1',
+            pos: { x: 500, y: 100 },
+            width: 10,
+            height: 12,
+            color: '#2dd4bf',
+            active: true,
+            vx: 0,
+            velocity: 3,
+            isEnemy: true,
+            variant: 'ENEMY_WAVE',
+            waveAmp: 20,
+            waveFreq: 0.13,
+            wavePhase: 0,
+            damage: 12
+        };
+
+        let minX = b.pos.x;
+        let maxX = b.pos.x;
+        for (let f = 0; f < 60; f++) {
+            stepBullet(b, 1);
+            minX = Math.min(minX, b.pos.x);
+            maxX = Math.max(maxX, b.pos.x);
+        }
+
+        expect(maxX - minX).toBeGreaterThan(25);
+        expect(b.pos.y).toBeGreaterThan(250);
+    });
+
+    it('rotates and curves ENEMY_BOOMERANG trajectory', () => {
+        const b: Bullet = {
+            id: 'boom-1',
+            pos: { x: 300, y: 100 },
+            width: 14,
+            height: 14,
+            color: '#f59e0b',
+            active: true,
+            vx: -1.5,
+            velocity: 2.5,
+            isEnemy: true,
+            variant: 'ENEMY_BOOMERANG',
+            curveAccelX: 0.04,
+            curveAccelY: 0.015,
+            damage: 14
+        };
+
+        stepBullet(b, 60);
+        expect(b.vx).toBeGreaterThan(0);
+        expect(b.rotation).toBeGreaterThan(10);
+    });
+
+    it('widens ENEMY_PLASMA_RING progressively while advancing', () => {
+        const b: Bullet = {
+            id: 'ring-1',
+            pos: { x: 400, y: 100 },
+            width: 18,
+            height: 10,
+            baseWidth: 18,
+            baseHeight: 10,
+            growthRate: 0.009,
+            maxScale: 1.9,
+            color: '#fb7185',
+            active: true,
+            vx: 0,
+            velocity: 3,
+            isEnemy: true,
+            variant: 'ENEMY_PLASMA_RING',
+            damage: 16
+        };
+
+        stepBullet(b, 120);
+        expect(b.width).toBeCloseTo(18 * 1.9, 1);
+        expect(b.height).toBeGreaterThan(10);
+        expect(b.height).toBeLessThan(b.width);
+    });
+});

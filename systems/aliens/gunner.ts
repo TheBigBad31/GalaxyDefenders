@@ -55,15 +55,29 @@ export class GunnerAlien extends AlienEntity {
                     alien.lockedAngle = Math.atan2(pCy - originY, pCx - originX);
                 }
                 const angle = alien.lockedAngle;
-                const speed = 4.2 * getEnemyBulletSpeedMultiplier(currentLevel);
-                bullets.push({
-                    id: nextEntityId(),
-                    pos: { x: originX - 3, y: originY },
-                    width: 6, height: 14,
-                    color: COLORS.enemyBulletFast,
-                    active: true, velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
-                    isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
-                });
+                const isFinalRing = (alien.burstRemaining || 0) === 1;
+                const speed = (isFinalRing ? 3.2 : 4.2) * getEnemyBulletSpeedMultiplier(currentLevel);
+                if (isFinalRing) {
+                    bullets.push({
+                        id: nextEntityId(),
+                        pos: { x: originX - 9, y: originY },
+                        width: 18, height: 10,
+                        baseWidth: 18, baseHeight: 10,
+                        growthRate: 0.009, maxScale: 1.9,
+                        color: COLORS.enemyBulletPlasmaRing,
+                        active: true, velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
+                        isEnemy: true, bulletType: 'HEAVY', variant: 'ENEMY_PLASMA_RING', damage: 16
+                    });
+                } else {
+                    bullets.push({
+                        id: nextEntityId(),
+                        pos: { x: originX - 3, y: originY },
+                        width: 6, height: 14,
+                        color: COLORS.enemyBulletFast,
+                        active: true, velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
+                        isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
+                    });
+                }
                 playSound('SHOOT');
                 alien.burstRemaining = (alien.burstRemaining || 0) - 1;
                 alien.burstTimer = 10;

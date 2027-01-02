@@ -207,33 +207,36 @@ export class StandardAlien extends AlienEntity {
                     }
                     this.fireCooldown = Math.round(165 * cdMult);
                 } else if (fireMode === 'CROSS') {
-                    const speed = 3.5 * bulletMult;
-                    const offsets = [-0.28, 0.28];
+                    const speed = 3.2 * bulletMult;
+                    const offsets = [-0.34, 0.34];
                     for (let i = 0; i < offsets.length; i++) {
                         const a = Math.PI * 0.5 + offsets[i];
                         ctx.bullets.push({
                             id: nextEntityId(),
-                            pos: { x: originX - 3, y: originY },
-                            width: 6, height: 14,
-                            color: COLORS.enemyBulletFast, active: true,
+                            pos: { x: originX - 7, y: originY },
+                            width: 14, height: 14,
+                            color: COLORS.enemyBulletBoomerang, active: true,
                             velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
-                            isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_FAST', damage: 12
+                            isEnemy: true, bulletType: 'FAST', variant: 'ENEMY_BOOMERANG', damage: 14,
+                            curveAccelX: offsets[i] < 0 ? 0.022 : -0.022,
+                            curveAccelY: 0.012
                         });
                     }
                     this.fireCooldown = Math.round(130 * cdMult);
                 } else if (fireMode === 'RING') {
                     const count = 8;
-                    const speed = 2.7 * bulletMult;
+                    const speed = 2.6 * bulletMult;
                     const phaseOffset = (ctx.gameTime * 0.02) % (Math.PI * 2);
                     for (let i = 0; i < count; i++) {
                         const a = phaseOffset + (Math.PI * 2 * i) / count;
                         ctx.bullets.push({
                             id: nextEntityId(),
-                            pos: { x: originX - 5, y: this.pos.y + this.height * 0.5 - 5 },
-                            width: 10, height: 10,
-                            color: COLORS.enemyBulletHeavy, active: true,
+                            pos: { x: originX - 8, y: this.pos.y + this.height * 0.5 - 5 },
+                            width: 16, height: 10,
+                            color: COLORS.enemyBulletPlasmaRing, active: true,
                             velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed,
-                            isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_NORMAL', damage: 12
+                            isEnemy: true, bulletType: 'HEAVY', variant: 'ENEMY_PLASMA_RING', damage: 14,
+                            baseWidth: 16, baseHeight: 10, growthRate: 0.008, maxScale: 1.8
                         });
                     }
                     this.fireCooldown = Math.round(150 * cdMult);
@@ -263,16 +266,16 @@ export class StandardAlien extends AlienEntity {
                 const baseAngle = Math.atan2(dy, dx);
                 const speed = 2.8 * getEnemyBulletSpeedMultiplier(ctx.currentLevel);
 
-                const angles = [baseAngle - 0.16, baseAngle + 0.16];
-                for (let i = 0; i < angles.length; i++) {
-                    const a = angles[i];
+                const phases = [0, Math.PI];
+                for (let i = 0; i < phases.length; i++) {
                     ctx.bullets.push({
                         id: nextEntityId(),
-                        pos: { x: this.pos.x + this.width / 2 - 4, y: this.pos.y + this.height },
-                        width: 8, height: 16,
-                        color: COLORS.enemyBulletHeavy,
-                        active: true, velocity: Math.sin(a) * speed, vx: Math.cos(a) * speed, isEnemy: true,
-                        bulletType: 'HEAVY', variant: 'ENEMY_HEAVY', damage: 18
+                        pos: { x: this.pos.x + this.width / 2 - 5, y: this.pos.y + this.height },
+                        width: 10, height: 12,
+                        color: COLORS.enemyBulletWave,
+                        active: true, velocity: Math.sin(baseAngle) * speed, vx: Math.cos(baseAngle) * speed, isEnemy: true,
+                        bulletType: 'NORMAL', variant: 'ENEMY_WAVE', damage: 12,
+                        waveAmp: 20, waveFreq: 0.13, wavePhase: phases[i]
                     });
                 }
                 this.fireCooldown = Math.round(145 * getEnemyFireCooldownMultiplier(ctx.currentLevel));
@@ -311,15 +314,17 @@ export class StandardAlien extends AlienEntity {
                     });
                     this.fireCooldown = Math.round((145 + Math.random() * 55) * cdMult);
                 } else if (this.type === AlienType.REFLECTOR) {
-                    // Slow aimed galaxy orb toward player, ENEMY_GALAXY, 2.4 px/f, dmg 15
+                    // Expanding spiral galaxy orb toward player (grows ~2.8x in size while advancing)
                     const pCx = ctx.player.pos.x + ctx.player.width / 2;
                     const pCy = ctx.player.pos.y + ctx.player.height / 2;
                     const angle = Math.atan2(pCy - originY, pCx - originX);
-                    const speed = 2.4 * bulletMult;
+                    const speed = 2.3 * bulletMult;
                     ctx.bullets.push({
                         id: nextEntityId(),
                         pos: { x: originX - 7, y: originY },
                         width: 14, height: 14,
+                        baseWidth: 14, baseHeight: 14,
+                        growthRate: 0.015, maxScale: 2.8,
                         color: PALETTES.REFLECTOR['3'], active: true,
                         velocity: Math.sin(angle) * speed, vx: Math.cos(angle) * speed,
                         isEnemy: true, bulletType: 'NORMAL', variant: 'ENEMY_GALAXY', damage: 15

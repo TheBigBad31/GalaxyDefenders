@@ -633,12 +633,130 @@ const renderBullet = (ctx: CanvasRenderingContext2D, b: Bullet, gameTime: number
             ctx.fillStyle = '#ffffff';
             ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
             break;
-        case 'ENEMY_GALAXY':
-            drawGlow(ctx, '#0ea5e9', cx, cy, b.width * 1.45, 0.72);
-            drawCachedSprite(ctx, cache, 'BULLET_GALAXY', b.pos.x, b.pos.y, b.width, b.height);
+        case 'ENEMY_GALAXY': {
+            const r = Math.max(6, b.width * 0.5);
+            const rot = b.rotation ?? gameTime * 0.11;
+            drawGlow(ctx, '#6366f1', cx, cy, r * 2.5, 0.55);
+            drawGlow(ctx, '#38bdf8', cx, cy, r * 1.5, 0.72);
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+
+            // Soft galactic nebula disc
+            ctx.globalAlpha = 0.32;
+            ctx.fillStyle = '#4f46e5';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3 luminous spiral arms with starlight knots
+            ctx.globalCompositeOperation = 'lighter';
+            for (let arm = 0; arm < 3; arm++) {
+                const armAngle = (arm * Math.PI * 2) / 3;
+                ctx.save();
+                ctx.rotate(armAngle);
+
+                ctx.strokeStyle = arm === 0 ? '#38bdf8' : arm === 1 ? '#a78bfa' : '#e879f9';
+                ctx.lineWidth = Math.max(1.6, r * 0.18);
+                ctx.lineCap = 'round';
+                ctx.globalAlpha = 0.9;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(
+                    r * 0.38, -r * 0.12,
+                    r * 0.78, r * 0.25,
+                    r * 0.95, r * 0.62
+                );
+                ctx.stroke();
+
+                // Secondary inner star dust accent
+                ctx.fillStyle = '#f0f9ff';
+                ctx.globalAlpha = 0.85;
+                ctx.beginPath();
+                ctx.arc(r * 0.52, r * 0.10, Math.max(1.1, r * 0.09), 0, Math.PI * 2);
+                ctx.arc(r * 0.82, r * 0.44, Math.max(0.9, r * 0.07), 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Bright readable galactic core
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(2.6, r * 0.34), 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, b.width * 0.26), 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(1.8, r * 0.20), 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
             break;
+        }
+        case 'ENEMY_WAVE': {
+            const rx = Math.max(4, b.width * 0.5);
+            const ry = Math.max(5, b.height * 0.5);
+            const pulse = 0.85 + Math.sin(gameTime * 0.35 + (b.wavePhase ?? 0)) * 0.15;
+            drawGlow(ctx, '#2dd4bf', cx, cy, Math.max(rx, ry) * 2.4 * pulse, 0.7);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#14b8a6';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#99f6e4';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, Math.max(2, rx * 0.42), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_BOOMERANG': {
+            const r = Math.max(6, Math.max(b.width, b.height) * 0.52);
+            const rot = b.rotation ?? gameTime * 0.24;
+            drawGlow(ctx, '#f59e0b', cx, cy, r * 2.1, 0.68);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rot);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = Math.max(2.6, r * 0.32);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.68, Math.PI * 0.68);
+            ctx.stroke();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = Math.max(1.3, r * 0.14);
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, -Math.PI * 0.55, Math.PI * 0.55);
+            ctx.stroke();
+            ctx.restore();
+            break;
+        }
+        case 'ENEMY_PLASMA_RING': {
+            const rx = Math.max(7, b.width * 0.5);
+            const ry = Math.max(4, b.height * 0.5);
+            const pulse = 0.85 + Math.sin(gameTime * 0.35) * 0.15;
+            drawGlow(ctx, '#fb7185', cx, cy, rx * 1.9, 0.62 * pulse);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#fecdd3';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx * 0.82, ry * 0.76, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+            break;
+        }
         case 'ENEMY_POD': {
             const podWarning = b.lifeTime !== undefined && b.lifeTime <= 20;
             const podPulse = podWarning ? 1.45 + Math.sin(gameTime * 0.9) * 0.35 : 1.1;
