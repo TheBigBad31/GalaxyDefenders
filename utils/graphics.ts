@@ -5,6 +5,8 @@ import { generateHDPhase3Sprites } from './hdVectorSprites';
 // HD Ship & Enemy Images Cache
 export const HD_SHIPS: Record<string, HTMLImageElement> = {};
 export const HD_ENEMIES: Record<string, HTMLImageElement> = {};
+export const HD_POWERUPS: Record<string, HTMLImageElement> = {};
+export const HD_BULLETS: Record<string, HTMLImageElement> = {};
 export const TRANSPARENT_CACHE: Record<string, HTMLCanvasElement> = {};
 export const SCALED_SPRITE_CACHE: Record<string, HTMLCanvasElement> = {};
 export const FLASH_SPRITE_CACHE: Record<string, HTMLCanvasElement> = {};
@@ -251,6 +253,25 @@ const enemyPaths: Record<string, string> = {
     'SUPREME_MOTHERSHIP': '/assets/enemies/enemy_supreme_mothership.png',
 };
 
+const powerupPaths: Record<string, string> = {
+    'POWERUP_BEAM': '/assets/powerups/powerup_beam.png',
+    'POWERUP_SPREAD': '/assets/powerups/powerup_spread.png',
+    'POWERUP_MISSILE': '/assets/powerups/powerup_missile.png',
+    'POWERUP_FLAME': '/assets/powerups/powerup_flame.png',
+    'POWERUP_SIDEWINDER': '/assets/powerups/powerup_sidewinder.png',
+    'POWERUP_REPAIR': '/assets/powerups/powerup_repair.png',
+    'POWERUP_SHIELD': '/assets/powerups/powerup_shield.png',
+};
+
+const bulletPaths: Record<string, string> = {
+    'ENEMY_GALAXY': '/assets/bullets/bullet_galaxy.png',
+    'ENEMY_BOOMERANG': '/assets/bullets/bullet_boomerang.png',
+    'ENEMY_PLASMA_RING': '/assets/bullets/bullet_plasma_ring.png',
+    'ENEMY_STASIS': '/assets/bullets/bullet_stasis.png',
+    'ENEMY_POD': '/assets/bullets/bullet_pod.png',
+    'ENEMY_HOMING': '/assets/bullets/bullet_homing.png',
+};
+
 const LARGE_SPRITE_KEYS = new Set(['BOSS', 'MOTHERSHIP', 'MINI_DREADNOUGHT', 'SUPREME_ARTILLERY', 'SUPREME_MOTHERSHIP']);
 
 // Preload HD ship & enemy PNG assets and pre-process transparency on load
@@ -268,6 +289,21 @@ if (typeof window !== 'undefined') {
         img.onload = () => getTransparentImageCanvas(enemyType, img, maxDim);
         img.src = path;
         HD_ENEMIES[enemyType] = img;
+    });
+
+    // Native RGBA power-ups & additive/RGBA enemy bullets (no BFS getImageData needed)
+    Object.entries(powerupPaths).forEach(([key, path]) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = path;
+        HD_POWERUPS[key] = img;
+    });
+
+    Object.entries(bulletPaths).forEach(([key, path]) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = path;
+        HD_BULLETS[key] = img;
     });
 }
 
