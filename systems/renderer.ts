@@ -54,7 +54,7 @@ const getHitFlashCanvas = (width: number, height: number): { canvas: HTMLCanvasE
     return { canvas: hitFlashCanvas, ctx: hitFlashCtx };
 };
 
-// --- OFFSCREEN CACHES ---
+// --- OFFSCREEN CACHES & HD ASSET PRELOADING ---
 
 const bgGradientCache: Record<number, HTMLCanvasElement> = {};
 let overlayCanvas: HTMLCanvasElement | null = null;
@@ -62,6 +62,109 @@ let blastZoneCanvas: HTMLCanvasElement | null = null;
 let flameSpriteCanvas: HTMLCanvasElement | null = null;
 let smokeSpriteCanvas: HTMLCanvasElement | null = null;
 const nebulaCache: Record<string, HTMLCanvasElement> = {};
+
+const SECTOR_BG_URLS: readonly string[] = [
+    '/assets/backgrounds/sector_1_orbital.jpg',
+    '/assets/backgrounds/sector_2_abyss.jpg',
+    '/assets/backgrounds/sector_3_fortress.jpg',
+];
+const EXPLOSION_SHEET_URL = '/assets/vfx/explosion_sheet.jpg';
+const EXPLOSION_COLS = 4;
+const EXPLOSION_ROWS = 2;
+const EXPLOSION_FRAMES = EXPLOSION_COLS * EXPLOSION_ROWS;
+
+// Deterministic offsets for cascading Boss Meltdown multi-detonations (zero per-frame allocation)
+const MELTDOWN_OFFSETS: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-0.42, -0.34, 0.72, 0.14],
+    [0.44, -0.26, 0.68, 0.28],
+    [-0.30, 0.40, 0.78, 0.42],
+    [0.36, 0.34, 0.82, 0.56],
+];
+
+const sectorBgImages: Array<HTMLImageElement | null> = [null, null, null];
+let explosionSheetImage: HTMLImageElement | null = null;
+let assetsPreloadStarted = false;
+
+// Lightweight crossfade state between sectors
+let activeSectorIdx = 0;
+let previousSectorIdx = 0;
+let sectorFadeProgress = 1;
+let lastBgGameTime = -1;
+
+const ensureHdAssetsLoaded = (): void => {
+    if (assetsPreloadStarted || typeof Image === 'undefined') return;
+    assetsPreloadStarted = true;
+    for (let i = 0; i < SECTOR_BG_URLS.length; i++) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = SECTOR_BG_URLS[i];
+        sectorBgImages[i] = img;
+    }
+    const expImg = new Image();
+    expImg.decoding = 'async';
+    expImg.src = EXPLOSION_SHEET_URL;
+    explosionSheetImage = expImg;
+};
+
+const isImageReady = (img: HTMLImageElement | null): img is HTMLImageElement => {
+    return img !== null && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
+};
+
+const drawExplosionFrame = (
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    drawSize: number,
+    progress: number,
+    alpha: number
+): boolean => {
+    if (!isImageReady(explosionSheetImage) || alpha <= 0.01) return false;
+    const clamped = Math.max(0, Math.min(0.9999, progress));
+    const frame = Math.floor(clamped * EXPLOSION_FRAMES);
+    const col = frame % EXPLOSION_COLS;
+    const row = Math.floor(frame / EXPLOSION_COLS);
+    const cellW = explosionSheetImage.naturalWidth / EXPLOSION_COLS;
+    const cellH = explosionSheetImage.naturalHeight / EXPLOSION_ROWS;
+    const half = drawSize / 2;
+
+    const prevOp = ctx.globalCompositeOperation;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.drawImage(
+        explosionSheetImage,
+        col * cellW,
+        row * cellH,
+        cellW,
+        cellH,
+        cx - half,
+        cy - half,
+        drawSize,
+        drawSize
+    );
+    ctx.globalAlpha = prevAlpha;
+    ctx.globalCompositeOperation = prevOp;
+    return true;
+};
+
+const drawSectorParallax = (
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement,
+    scrollY: number,
+    alpha: number
+): void => {
+    if (alpha <= 0.005) return;
+    const aspect = img.naturalHeight / img.naturalWidth;
+    const drawW = CANVAS_WIDTH;
+    const drawH = Math.max(CANVAS_HEIGHT, Math.round(drawW * aspect));
+    const offsetY = ((scrollY % drawH) + drawH) % drawH;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha;
+    // Two seamless tiles covering the viewport vertically
+    ctx.drawImage(img, 0, offsetY - drawH, drawW, drawH);
+    ctx.drawImage(img, 0, offsetY, drawW, drawH);
+    ctx.globalAlpha = prevAlpha;
+};
 
 const SECTOR_PALETTES: Array<[string, string, string]> = [
     ['#05020f', '#090418', '#110626'], // Sector 1: Deep Indigo-Violet
@@ -243,8 +346,36 @@ const drawCachedSprite = (
 // --- SUB-RENDERERS ---
 
 const renderBackground = (ctx: CanvasRenderingContext2D, stars: Star[], nebulas: Nebula[], gameTime: number, level: number) => {
-    // Layer 1: Low-contrast Sector Deep Space Gradient (ART_BIBLE Level 1)
+    ensureHdAssetsLoaded();
+
+    // Layer 1: Low-contrast Sector Deep Space Gradient (ART_BIBLE Level 1 + instant fallback)
     ctx.drawImage(getBgGradientCanvas(level), 0, 0);
+
+    // Layer 1a: Painted HD Sector Background with slow vertical parallax & smooth crossfade
+    const targetSectorIdx = Math.max(0, (level - 1) % SECTOR_BG_URLS.length);
+    if (targetSectorIdx !== activeSectorIdx) {
+        previousSectorIdx = activeSectorIdx;
+        activeSectorIdx = targetSectorIdx;
+        sectorFadeProgress = 0;
+    }
+    if (sectorFadeProgress < 1) {
+        const dt = lastBgGameTime >= 0 && gameTime >= lastBgGameTime
+            ? Math.min(4, gameTime - lastBgGameTime)
+            : 1;
+        sectorFadeProgress = Math.min(1, sectorFadeProgress + dt * 0.012);
+    }
+    lastBgGameTime = gameTime;
+
+    const scrollY = gameTime * 0.32;
+    const baseOpacity = 0.28; // Level 1 ART_BIBLE: low luminance to preserve bullet readability
+    const prevImg = sectorBgImages[previousSectorIdx];
+    const currImg = sectorBgImages[activeSectorIdx];
+    if (sectorFadeProgress < 1 && isImageReady(prevImg)) {
+        drawSectorParallax(ctx, prevImg, scrollY, baseOpacity * (1 - sectorFadeProgress));
+    }
+    if (isImageReady(currImg)) {
+        drawSectorParallax(ctx, currImg, scrollY, baseOpacity * sectorFadeProgress);
+    }
 
     // Layer 1b: Distant Nebulae (vibrant enough for atmosphere, restrained for bullet readability)
     ctx.globalAlpha = 0.34;
@@ -312,13 +443,39 @@ const renderBlastZones = (ctx: CanvasRenderingContext2D, blastZones: BlastZone[]
         const zone = blastZones[i];
         const pulse = 1 + Math.sin(gameTime * 0.25) * 0.08;
         const currentRadius = zone.radius * pulse;
+        const progress = Math.max(0, Math.min(1, 1 - zone.life));
 
-        // Multi-layer glowing plasma fireball
-        ctx.globalAlpha = zone.life * 0.9;
-        ctx.drawImage(sprite, zone.x - currentRadius, zone.y - currentRadius, currentRadius * 2, currentRadius * 2);
+        // Primary HD additive explosion frame (fallback to procedural radial sprite)
+        const drewHd = drawExplosionFrame(
+            ctx,
+            zone.x,
+            zone.y,
+            currentRadius * 2.4,
+            progress,
+            zone.life * 0.95
+        );
+        if (!drewHd) {
+            ctx.globalAlpha = zone.life * 0.9;
+            ctx.drawImage(sprite, zone.x - currentRadius, zone.y - currentRadius, currentRadius * 2, currentRadius * 2);
+        }
+
+        // Boss Meltdown: cascading multi-detonations on large blast zones
+        if (zone.maxRadius >= 90 || zone.radius >= 80) {
+            const spread = Math.max(zone.radius, zone.maxRadius * 0.8);
+            for (let k = 0; k < MELTDOWN_OFFSETS.length; k++) {
+                const [ox, oy, scale, delay] = MELTDOWN_OFFSETS[k];
+                const subProgress = (progress - delay) / (1 - delay);
+                if (subProgress > 0 && subProgress < 1) {
+                    const subAlpha = Math.sin(subProgress * Math.PI) * 0.9;
+                    const sx = zone.x + ox * spread;
+                    const sy = zone.y + oy * spread;
+                    drawExplosionFrame(ctx, sx, sy, spread * scale * 1.4, subProgress, subAlpha);
+                }
+            }
+        }
 
         // Crisp expanding shockwave ring (Option B Maîtrisée VFX)
-        const ringRadius = currentRadius * (1.15 + (1 - zone.life) * 0.35);
+        const ringRadius = currentRadius * (1.15 + progress * 0.35);
         ctx.globalAlpha = zone.life * 0.75;
         ctx.strokeStyle = zone.life > 0.5 ? '#fef08a' : '#fb923c';
         ctx.lineWidth = Math.max(1.5, 4 * zone.life);
@@ -1159,8 +1316,19 @@ const renderParticles = (ctx: CanvasRenderingContext2D, particles: Particle[]) =
         ctx.fillStyle = p.color;
 
         if (p.type === 'FLASH') {
-            const radius = p.size * p.life * 1.6;
-            drawGlow(ctx, '#facc15', p.pos.x, p.pos.y, radius * 1.8, p.life * 0.9);
+            const progress = Math.max(0, Math.min(1, 1 - p.life));
+            const drewHd = drawExplosionFrame(
+                ctx,
+                p.pos.x,
+                p.pos.y,
+                Math.max(24, p.size * 3.2),
+                progress,
+                Math.max(0, Math.min(1, p.life * 1.15))
+            );
+            if (!drewHd) {
+                const radius = p.size * p.life * 1.6;
+                drawGlow(ctx, '#facc15', p.pos.x, p.pos.y, radius * 1.8, p.life * 0.9);
+            }
             // Crisp shockwave ring on impact/explosion flash
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
@@ -1169,10 +1337,12 @@ const renderParticles = (ctx: CanvasRenderingContext2D, particles: Particle[]) =
             ctx.beginPath();
             ctx.arc(p.pos.x, p.pos.y, p.size * (1.8 - p.life * 0.7), 0, Math.PI * 2);
             ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(p.pos.x, p.pos.y, p.size * p.life * 1.1, 0, Math.PI * 2);
-            ctx.fill();
+            if (!drewHd) {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(p.pos.x, p.pos.y, p.size * p.life * 1.1, 0, Math.PI * 2);
+                ctx.fill();
+            }
             ctx.restore();
         } else if (p.type === 'SMOKE') {
             const s = (p.size + (1 - p.life) * 16) * 1.4;
