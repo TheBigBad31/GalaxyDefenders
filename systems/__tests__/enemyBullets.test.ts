@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { AlienType, BlastZone, Bullet, Player } from '../../types';
 import { POWERUP_SIZE } from '../../constants';
 import { updateEnemyBullet } from '../bullets/enemy';
+import { updatePlayerBullet } from '../bullets/player';
 import { getHitbox } from '../collisions/utils';
 import { createAlien } from '../formations/utils';
 import { updateAlien } from '../aliens/manager';
@@ -231,5 +232,44 @@ describe('Diverse Enemy Bullet Mechanics', () => {
     it('uses enlarged power-up dimensions for clear visibility', () => {
         expect(POWERUP_SIZE.width).toBeGreaterThanOrEqual(38);
         expect(POWERUP_SIZE.height).toBeGreaterThanOrEqual(38);
+    });
+
+    it('expands PLAYER_FLAME plume cone as it travels (wider for Bolton)', () => {
+        const boltonFlame: Bullet = {
+            id: 'flame-bolton',
+            pos: { x: 493, y: 600 },
+            width: 14,
+            height: 14,
+            baseWidth: 14,
+            baseHeight: 14,
+            maxScale: 3.4,
+            wavePhase: 0,
+            rotation: 0,
+            color: '#f97316',
+            active: true,
+            vx: 0,
+            velocity: -8,
+            isEnemy: false,
+            variant: 'PLAYER_FLAME',
+            life: 1.0,
+            damage: 0.35
+        };
+        const player = makePlayer();
+        player.shipId = 'BOLTON';
+        const ctx = {
+            bullet: boltonFlame,
+            bullets: [boltonFlame],
+            gameTime: 0,
+            particles: [],
+            playSound: vi.fn(),
+            player
+        };
+        for (let f = 0; f < 10; f++) {
+            ctx.gameTime = f;
+            updatePlayerBullet(ctx);
+        }
+        expect(boltonFlame.active).toBe(true);
+        expect(boltonFlame.width).toBeGreaterThan(28);
+        expect(boltonFlame.pos.y).toBeLessThan(550);
     });
 });
