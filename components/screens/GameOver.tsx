@@ -53,6 +53,17 @@ export const GameOver: React.FC<GameOverProps> = ({
             maxCombo,
         });
         setRecordResult(result);
+
+        // Sync score online in background for authenticated pilots (Google / SSO AppHub)
+        void highScoreService.submitOnlineScore({
+            score,
+            level,
+            shipId,
+            pilotName,
+            pilotId,
+            maxCombo,
+            isGuest: pilotId === 'guest_pilot',
+        });
     }, [score, level, shipId, pilotName, pilotId, maxCombo]);
 
     const isNewRecord = Boolean(recordResult?.isNewGlobalRecord || recordResult?.isNewShipRecord);

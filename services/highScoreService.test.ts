@@ -114,4 +114,93 @@ describe('highScoreService', () => {
         expect(res.rank).toBeNull();
         expect(highScoreService.getTop10()).toEqual([]);
     });
+
+    it('fetchLeaderboard returns online scores when API succeeds', async () => {
+        const remoteEntry = {
+            score: 42000,
+            level: 6,
+            shipId: 'PHANTOM',
+            pilotName: 'ACE',
+            pilotId: 'google_999',
+            maxCombo: 9,
+            date: '2027-01-02T00:00:00.000Z',
+        };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => ({
+                    source: 'online',
+                    mode: 'arcade',
+                    top10: [remoteEntry],
+                    bestByShip: { PHANTOM: remoteEntry },
+                }),
+            })
+        );
+
+        const result = await highScoreService.fetchLeaderboard('arcade');
+        expect(result.source).toBe('online');
+        expect(result.top10).toHaveLength(1);
+        expect(result.top10[0].score).toBe(42000);
+        vi.unstubAllGlobals();
+        vi.stubGlobal('localStorage', createMockStorage());
+    });
+
+    it('fetchLeaderboard falls back transparently to localStorage when API fails', async () => {
+        highScoreService.recordScore({
+            score: 8800,
+            level: 4,
+            shipId: 'VIPER',
+            pilotName: 'LOCAL HERO',
+            pilotId: 'google_111',
+            maxCombo: 5,
+        });
+
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network down')));
+        const networkFallback = await highScoreService.fetchLeaderboard('arcade');
+        expect(networkFallback.source).toBe('local');
+        expect(networkFallback.top10).toHaveLength(1);
+        expect(networkFallback.top10[0].score).toBe(8800);
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                ok: false,
+                status: 503,
+                json: async () => ({ error: 'leaderboard_db_not_configured' }),
+            })
+        );
+        const httpFallback = await highScoreService.fetchLeaderboard('arcade');
+        expect(httpFallback.source).toBe('local');
+        expect(httpFallback.top10[0].pilotName).toBe('LOCAL HERO');
+    });
+
+    it('submitOnlineScore posts for authenticated pilots and skips guests', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const guestRes = await highScoreService.submitOnlineScore({
+            score: 5000,
+            level: 2,
+            shipId: 'VIPER',
+            pilotName: 'GUEST PILOT',
+            pilotId: 'guest_pilot',
+            isGuest: true,
+        });
+        expect(guestRes.submitted).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        const authRes = await highScoreService.submitOnlineScore({
+            score: 12500,
+            level: 5,
+            shipId: 'TITAN',
+            pilotName: 'SÉBASTIEN',
+            pilotId: 'google_42',
+            maxCombo: 7,
+            isGuest: false,
+        });
+        expect(authRes.submitted).toBe(true);
+        expect(authRes.source).toBe('online');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
 });

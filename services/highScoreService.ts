@@ -1,6 +1,11 @@
 export const HIGHSCORES_STORAGE_KEY = 'galaxy_defenders_highscores_v1';
 export const HIGHSCORES_SCHEMA_VERSION = 1;
 export const MAX_TOP_SCORES = 10;
+export const LEADERBOARD_API_ENDPOINT = '/api/leaderboard';
+const LEADERBOARD_FETCH_TIMEOUT_MS = 4000;
+
+export type LeaderboardMode = 'arcade' | 'boss_rush';
+export type LeaderboardSource = 'online' | 'local';
 
 export interface HighScoreEntry {
     score: number;
@@ -10,6 +15,7 @@ export interface HighScoreEntry {
     pilotId: string;
     maxCombo: number;
     date: string;
+    mode?: LeaderboardMode;
 }
 
 export interface ShipBestRecord {
@@ -19,6 +25,7 @@ export interface ShipBestRecord {
     pilotId: string;
     maxCombo: number;
     date: string;
+    mode?: LeaderboardMode;
 }
 
 export interface HighScoresStore {
@@ -35,6 +42,25 @@ export interface RecordScoreInput {
     pilotId: string;
     maxCombo?: number;
     date?: string;
+    mode?: LeaderboardMode;
+}
+
+export interface SubmitOnlineScoreInput extends RecordScoreInput {
+    isGuest?: boolean;
+    provider?: string;
+}
+
+export interface SubmitOnlineScoreResult {
+    submitted: boolean;
+    source: LeaderboardSource;
+    reason?: string;
+}
+
+export interface LeaderboardResponse {
+    source: LeaderboardSource;
+    mode: LeaderboardMode;
+    top10: HighScoreEntry[];
+    bestByShip: Record<string, ShipBestRecord>;
 }
 
 export interface RecordScoreResult {
@@ -251,6 +277,110 @@ class HighScoreService {
             storage.removeItem(HIGHSCORES_STORAGE_KEY);
         } catch {
             // Ignore
+        }
+    }
+
+    public async fetchLeaderboard(mode: LeaderboardMode = 'arcade'): Promise<LeaderboardResponse> {
+        const localStore = this.loadStore();
+        const fallback: LeaderboardResponse = {
+            source: 'local',
+            mode,
+            top10: localStore.top10,
+            bestByShip: localStore.bestByShip,
+        };
+
+        if (typeof fetch !== 'function') {
+            return fallback;
+        }
+
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller
+            ? setTimeout(() => controller.abort(), LEADERBOARD_FETCH_TIMEOUT_MS)
+            : null;
+
+        try {
+            const url = `${LEADERBOARD_API_ENDPOINT}?mode=${encodeURIComponent(mode)}`;
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                signal: controller?.signal,
+            });
+
+            if (!response.ok) {
+                return fallback;
+            }
+
+            const data = (await response.json()) as Partial<LeaderboardResponse>;
+            if (!data || !Array.isArray(data.top10)) {
+                return fallback;
+            }
+
+            const top10 = data.top10.filter(isValidEntry).sort(compareEntries).slice(0, MAX_TOP_SCORES);
+            const bestByShip =
+                data.bestByShip && typeof data.bestByShip === 'object' && !Array.isArray(data.bestByShip)
+                    ? data.bestByShip
+                    : {};
+
+            return {
+                source: 'online',
+                mode,
+                top10,
+                bestByShip,
+            };
+        } catch {
+            return fallback;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    public async submitOnlineScore(input: SubmitOnlineScoreInput): Promise<SubmitOnlineScoreResult> {
+        if (input.isGuest || !input.pilotId || input.pilotId === 'guest_pilot') {
+            return { submitted: false, source: 'local', reason: 'guest_pilot' };
+        }
+
+        const score = Math.max(0, Math.floor(Number.isFinite(input.score) ? input.score : 0));
+        if (score <= 0) {
+            return { submitted: false, source: 'local', reason: 'non_positive_score' };
+        }
+
+        if (typeof fetch !== 'function') {
+            return { submitted: false, source: 'local', reason: 'fetch_unavailable' };
+        }
+
+        const payload = {
+            score,
+            level: Math.max(1, Math.floor(Number.isFinite(input.level) ? input.level : 1)),
+            shipId: input.shipId || 'VIPER',
+            pilotName: (input.pilotName || 'PILOT').trim().slice(0, 24) || 'PILOT',
+            pilotId: input.pilotId,
+            maxCombo: Math.max(1, Math.floor(Number.isFinite(input.maxCombo ?? 1) ? (input.maxCombo ?? 1) : 1)),
+            mode: input.mode ?? 'arcade',
+            date: input.date || new Date().toISOString(),
+        };
+
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller
+            ? setTimeout(() => controller.abort(), LEADERBOARD_FETCH_TIMEOUT_MS)
+            : null;
+
+        try {
+            const response = await fetch(LEADERBOARD_API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: controller?.signal,
+            });
+
+            if (!response.ok) {
+                return { submitted: false, source: 'local', reason: `http_${response.status}` };
+            }
+
+            return { submitted: true, source: 'online' };
+        } catch {
+            return { submitted: false, source: 'local', reason: 'network_error' };
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     }
 }

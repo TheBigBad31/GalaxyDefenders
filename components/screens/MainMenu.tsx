@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { HelpCircle, Gamepad2, Play, Trophy, X } from 'lucide-react';
 import { UserProfile, authService } from '../../services/authService';
-import { highScoreService } from '../../services/highScoreService';
+import { highScoreService, HighScoreEntry, LeaderboardSource } from '../../services/highScoreService';
 import { PlayerProfileBadge } from '../ui/PlayerProfileBadge';
 import { GoogleLoginButton } from '../ui/GoogleLoginButton';
 import { PilotPortrait } from '../ui/PilotPortrait';
@@ -34,8 +34,35 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     const currentUser = user || authService.getCurrentUser();
     const [showHallOfFame, setShowHallOfFame] = useState(false);
     const [focusedIndex, setFocusedIndex] = useState(0); // 0: PLAY, 1: DATABASE, 2: HALL OF FAME
+    const [leaderboardEntries, setLeaderboardEntries] = useState<HighScoreEntry[]>([]);
+    const [leaderboardSource, setLeaderboardSource] = useState<LeaderboardSource>('local');
+    const [isSyncingLeaderboard, setIsSyncingLeaderboard] = useState(false);
     const lastSeqRef = useRef<number>(gamepadEvent?.seq ?? 0);
-    const top10 = showHallOfFame ? highScoreService.getTop10() : [];
+
+    useEffect(() => {
+        if (!showHallOfFame) return;
+        let cancelled = false;
+        setLeaderboardEntries(highScoreService.getTop10());
+        setLeaderboardSource('local');
+        setIsSyncingLeaderboard(true);
+
+        void highScoreService
+            .fetchLeaderboard('arcade')
+            .then((res) => {
+                if (cancelled) return;
+                setLeaderboardEntries(res.top10);
+                setLeaderboardSource(res.source);
+            })
+            .finally(() => {
+                if (!cancelled) setIsSyncingLeaderboard(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [showHallOfFame]);
+
+    const top10 = leaderboardEntries;
 
     useEffect(() => {
         if (!gamepadEvent || gamepadEvent.seq === lastSeqRef.current) return;
@@ -153,11 +180,35 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 <div className="absolute inset-0 bg-gray-950/95 z-30 flex items-center justify-center p-6 backdrop-blur-md">
                     <div className="w-full max-w-xl bg-gray-900/90 border-2 border-amber-500/40 rounded-2xl p-6 shadow-[0_0_40px_rgba(251,191,36,0.2)]">
                         <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-800">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2.5 flex-wrap">
                                 <Trophy className="w-6 h-6 text-amber-400" />
                                 <h2 className="text-xl font-black tracking-widest text-amber-300 font-mono">
                                     HALL OF FAME — TOP 10
                                 </h2>
+                                <span
+                                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                                        isSyncingLeaderboard
+                                            ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300'
+                                            : leaderboardSource === 'online'
+                                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                            : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                    }`}
+                                >
+                                    <span
+                                        className={`w-1.5 h-1.5 rounded-full ${
+                                            isSyncingLeaderboard
+                                                ? 'bg-cyan-400 animate-pulse'
+                                                : leaderboardSource === 'online'
+                                                ? 'bg-emerald-400'
+                                                : 'bg-amber-400'
+                                        }`}
+                                    />
+                                    {isSyncingLeaderboard
+                                        ? 'SYNC...'
+                                        : leaderboardSource === 'online'
+                                        ? 'ONLINE'
+                                        : 'LOCAL'}
+                                </span>
                             </div>
                             <button
                                 onClick={() => setShowHallOfFame(false)}
